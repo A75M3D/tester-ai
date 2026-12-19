@@ -1,31 +1,9 @@
-# Tester AI — Mandatory Technology Stack
+# Tester AI — Technology Stack
 
-## Frontend
+The free deployment uses React + Vite, modern responsive CSS, React Router, Firebase Authentication, Cloud Firestore, and private Firebase Storage. The interface supports Arabic RTL and English LTR with automatic or manual language selection.
 
-The frontend uses React with Vite, modern CSS, React Hooks, React Router, and a lightweight shared state approach. The interface is mobile-first, responsive, and supports Arabic RTL and English LTR.
+Cloud Functions are intentionally not enabled in this free deployment. Gemini/OpenRouter calls, OCR, server-side scoring, provider key management, rate limiting, and administrator custom-claim assignment must not be moved into the React client because that would expose secrets and allow tampering. These operations remain disabled until a trusted backend with secret management is available.
 
-## Firebase platform
+Firebase browser configuration values are public client configuration only. No provider keys, Firebase Admin credentials, service-account JSON, or other server-side secrets may be stored in the repository, Vite environment variables, browser storage, Firestore, or Storage.
 
-Firebase is the primary platform for application data and identity:
-
-- Firestore stores user profiles, exam history, generated questions, results, settings, provider configuration, usage statistics, and monitoring data.
-- Firebase Authentication handles email/password registration, login, logout, password recovery, persistence, protected routes, and role-based authorization.
-- Firebase Cloud Functions or another secure server-side runtime handles sensitive operations.
-
-Firestore security rules must ensure that users can only access their own private data. Administrative access must be role-based and server-validated.
-
-## Backend and AI security
-
-Gemini and OpenRouter requests must run server-side. API keys must never be included in React code, browser storage, or public client requests. AI provider integrations should remain modular so approved models can be added or removed without restructuring the frontend.
-
-## Supported documents
-
-Only PDF, Word (`.doc`, `.docx`), and PowerPoint (`.ppt`, `.pptx`) files are supported. Document extraction and OCR for scanned PDFs belong in the secure backend processing layer.
-
-## Deployment
-
-The target deployment is Vercel for the frontend, Firebase for Firestore and Authentication, and Firebase Cloud Functions or an equivalent secure backend. Production environment variables must be configured through the hosting provider's secret management and must not be committed.
-
-## Engineering standards
-
-Prefer TypeScript for new code, reusable React components, clear folder boundaries, explicit error handling, automated tests, performance-aware implementations, and backward-compatible data changes. Avoid unnecessary dependencies and never hardcode secrets.
+See `docs/FREE_SECURITY_ARCHITECTURE.md` for the security boundary and intentional free-plan limitations.
