@@ -1,0 +1,21 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+/uploads/
+
+# Local databases and generated ORM artifacts
+*.db
+*.db-journal
+prisma/generated/
+
+# IDE files
+.vscode/
+.idea/

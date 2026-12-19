@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tester_ai
+      POSTGRES_USER: tester
+      POSTGRES_PASSWORD: tester
+    ports:
+      - "5432:5432"
+    volumes:
+      - tester_ai_postgres:/var/lib/postgresql/data
+
+volumes:
+  tester_ai_postgres:
