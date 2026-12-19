@@ -1,151 +1,55 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const translations = {
+const copy = {
   ar: {
-    languageName: 'العربية',
-    languageMode: 'اللغة',
-    auto: 'تلقائي',
-    switchLanguage: 'English',
-    login: 'تسجيل الدخول',
-    eyebrow: 'منصة الاختبارات الذكية',
-    titleBefore: 'حوّل مادتك الدراسية إلى',
-    titleHighlight: 'اختبار ذكي',
-    description: 'ارفع مستنداتك، اضبط تفضيلاتك، ودع Tester AI ينشئ لك اختبارًا تفاعليًا يساعدك على التعلم بشكل أفضل.',
-    start: 'ابدأ إنشاء اختبار',
-    explore: 'استكشف المزايا',
-    free: 'مجاني للبدء · مصمم للعربية أولًا',
-    exam: 'اختبار الأحياء',
-    question: 'السؤال الثالث',
-    questionText: 'ما الوحدة الأساسية في بناء الكائنات الحية؟',
-    cell: 'الخلية',
-    tissue: 'النسيج',
-    organ: 'العضو',
-    next: 'السؤال التالي',
-    sectionEyebrow: 'بسيط وسريع وفعال',
-    sectionTitle: 'كل ما تحتاجه لتتعلم بذكاء',
-    features: [
-      ['01', 'ارفع مستنداتك', 'PDF وWord وPowerPoint في مكان واحد.'],
-      ['02', 'اضبط الاختبار', 'اختر عدد الأسئلة ومستوى الصعوبة ونوعها.'],
-      ['03', 'راجع نتائجك', 'اختبر معرفتك واحصل على تحليل واضح وفوري.'],
-    ],
-    footer: 'تعلم أكثر، اختبر بذكاء',
+    brand: 'Tester Ai', welcome: 'أنشئ اختباراتك تلقائيًا', welcomeSub: 'من ملفاتك بكل سهولة', login: 'تسجيل الدخول', email: 'البريد الإلكتروني', password: 'كلمة المرور', enter: 'دخول', or: 'أو', google: 'باستخدام Google', create: 'إنشاء حساب جديد', forgot: 'نسيت كلمة المرور؟', home: 'الرئيسية', exams: 'اختباراتي', profile: 'الملف الشخصي', dashboard: 'مرحبًا بك في Tester AI', createExam: 'أنشئ اختباراتك من ملفاتك بسهولة', start: 'ابدأ الآن', stats: 'إحصائياتك', examsCount: 'اختباراتي', success: 'معدل النجاح', thisMonth: 'هذا الشهر', studyTime: 'وقت التعلم', quick: 'أدوات سريعة', settings: 'الإعدادات', api: 'مدير API', help: 'المساعدة', providerTitle: 'اختر مصدر الذكاء الاصطناعي', providerSub: 'اختر API المفضل لديك لتوليد الاختبار', gemini: 'Gemini API', default: 'الافتراضي', fastest: 'الأفضل والأسرع', openrouter: 'خيارات OpenRouter', save: 'حفظ الاختيار', upload: 'رفع ملفك', uploadSub: 'اسحب وأفلت ملفًا هنا أو اختر من جهازك', follow: 'متابعة', config: 'إعدادات الاختبار', configSub: 'خصص اختبارك حسب احتياجاتك', questions: 'عدد الأسئلة', difficulty: 'مستوى الصعوبة', easy: 'سهل', medium: 'متوسط', hard: 'صعب', types: 'أنواع الأسئلة', tf: 'صح أم خطأ', multi: 'اختيار من متعدد', direct: 'اختيار متعدد', advanced: 'خيارات متقدمة', generate: 'إنشاء الاختبار', running: 'الاختبار قيد التنفيذ', question: 'السؤال', next: 'التالي', previous: 'السابق', result: 'ممتاز!', resultSub: 'لقد أكملت الاختبار بنجاح', final: 'النتيجة النهائية', correct: 'الإجابات الصحيحة', wrong: 'الإجابات الخاطئة', time: 'الوقت المستغرق', download: 'تحميل النتيجة PDF', review: 'مراجعة الإجابات', backHome: 'العودة إلى الرئيسية', language: 'اللغة', auto: 'تلقائي', english: 'English', arabic: 'العربية'
   },
   en: {
-    languageName: 'English',
-    languageMode: 'Language',
-    auto: 'Automatic',
-    switchLanguage: 'العربية',
-    login: 'Sign in',
-    eyebrow: 'Smart assessment platform',
-    titleBefore: 'Turn your study material into a',
-    titleHighlight: 'smart test',
-    description: 'Upload your documents, set your preferences, and let Tester AI create an interactive test that helps you learn better.',
-    start: 'Create a test',
-    explore: 'Explore features',
-    free: 'Free to start · Built for Arabic and English',
-    exam: 'Biology test',
-    question: 'Question three',
-    questionText: 'What is the basic unit of living organisms?',
-    cell: 'The cell',
-    tissue: 'Tissue',
-    organ: 'Organ',
-    next: 'Next question',
-    sectionEyebrow: 'Simple, fast, and effective',
-    sectionTitle: 'Everything you need to learn smarter',
-    features: [
-      ['01', 'Upload your documents', 'PDF, Word, and PowerPoint in one place.'],
-      ['02', 'Configure your test', 'Choose the number, difficulty, and question type.'],
-      ['03', 'Review your results', 'Test your knowledge and get clear instant analysis.'],
-    ],
-    footer: 'Learn more, test smarter',
-  },
+    brand: 'Tester Ai', welcome: 'Create your tests automatically', welcomeSub: 'from your files with ease', login: 'Sign in', email: 'Email address', password: 'Password', enter: 'Sign in', or: 'or', google: 'Continue with Google', create: 'Create a new account', forgot: 'Forgot password?', home: 'Home', exams: 'My exams', profile: 'Profile', dashboard: 'Welcome to Tester AI', createExam: 'Create tests from your files with ease', start: 'Get started', stats: 'Your statistics', examsCount: 'My tests', success: 'Success rate', thisMonth: 'This month', studyTime: 'Study time', quick: 'Quick tools', settings: 'Settings', api: 'API manager', help: 'Help', providerTitle: 'Choose an AI source', providerSub: 'Choose your preferred API to generate the test', gemini: 'Gemini API', default: 'Default', fastest: 'Best and fastest', openrouter: 'OpenRouter options', save: 'Save selection', upload: 'Upload your file', uploadSub: 'Drag and drop a file here or choose from your device', follow: 'Continue', config: 'Test settings', configSub: 'Customize your test to fit your needs', questions: 'Number of questions', difficulty: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', types: 'Question types', tf: 'True or false', multi: 'Multiple choice', direct: 'Multiple select', advanced: 'Advanced options', generate: 'Create test', running: 'Test in progress', question: 'Question', next: 'Next', previous: 'Previous', result: 'Excellent!', resultSub: 'You completed the test successfully', final: 'Final score', correct: 'Correct answers', wrong: 'Wrong answers', time: 'Time spent', download: 'Download result PDF', review: 'Review answers', backHome: 'Back to home', language: 'Language', auto: 'Automatic', english: 'English', arabic: 'العربية'
+  }
 };
 
-function getDeviceLanguage() {
-  return navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
-}
-
-function getInitialLanguageMode() {
-  const saved = window.localStorage.getItem('tester-ai-language-mode');
-  return saved === 'ar' || saved === 'en' || saved === 'auto' ? saved : 'auto';
-}
+function deviceLanguage() { return navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en'; }
 
 function App() {
-  const [languageMode, setLanguageMode] = useState(getInitialLanguageMode);
-  const deviceLanguage = useMemo(getDeviceLanguage, []);
-  const language = languageMode === 'auto' ? deviceLanguage : languageMode;
-  const t = translations[language];
+  const [mode, setMode] = useState(() => localStorage.getItem('tester-ai-language-mode') || 'auto');
+  const language = mode === 'auto' ? deviceLanguage() : mode;
+  const t = useMemo(() => copy[language], [language]);
+  const [screen, setScreen] = useState('splash');
+  const [question, setQuestion] = useState(3);
+  const [difficulty, setDifficulty] = useState('medium');
 
   useEffect(() => {
-    window.localStorage.setItem('tester-ai-language-mode', languageMode);
+    localStorage.setItem('tester-ai-language-mode', mode);
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-  }, [language, languageMode]);
+    const timer = setTimeout(() => setScreen('login'), 1400);
+    return () => clearTimeout(timer);
+  }, [mode, language]);
 
-  const changeLanguageMode = (mode) => setLanguageMode(mode);
+  const nav = (next) => setScreen(next);
+  const icon = { home: '⌂', exams: '▤', profile: '●' };
 
-  return (
-    <main className="app-shell" dir={language === 'ar' ? 'rtl' : 'ltr'}>
-      <nav className="topbar">
-        <a className="brand" href="#top" aria-label="Tester AI home">
-          <span className="brand-mark">T</span>
-          <span>Tester <strong>AI</strong></span>
-        </a>
-        <div className="nav-actions">
-          <label className="language-picker">
-            <span>{t.languageMode}</span>
-            <select value={languageMode} onChange={(event) => changeLanguageMode(event.target.value)} aria-label={t.languageMode}>
-              <option value="auto">{t.auto}</option>
-              <option value="ar">العربية</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-          <button className="login-button">{t.login}</button>
-        </div>
-      </nav>
+  if (screen === 'splash') return <div className="splash"><div className="robot">AI</div><h1>Tester <b>Ai</b></h1><p>{t.welcome}</p><div className="splash-line" /></div>;
 
-      <section className="hero" id="top">
-        <div className="hero-copy">
-          <span className="eyebrow">{t.eyebrow}</span>
-          <h1>{t.titleBefore} <span>{t.titleHighlight}</span></h1>
-          <p>{t.description}</p>
-          <div className="hero-actions">
-            <button className="primary-button">{t.start}</button>
-            <button className="secondary-button">{t.explore} <span>{language === 'ar' ? '←' : '→'}</span></button>
-          </div>
-          <div className="trust-line"><span className="status-dot" /> {t.free}</div>
-        </div>
-        <div className="hero-card" aria-label="Exam preview">
-          <div className="card-glow" />
-          <div className="preview-header"><span>{t.exam}</span><span className="progress">3 / 10</span></div>
-          <div className="progress-bar"><span /></div>
-          <p className="question-label">{t.question}</p>
-          <h2>{t.questionText}</h2>
-          <div className="answers">
-            <div className="answer selected"><span>A</span> {t.cell} <b>✓</b></div>
-            <div className="answer"><span>B</span> {t.tissue}</div>
-            <div className="answer"><span>C</span> {t.organ}</div>
-          </div>
-          <button className="next-button">{t.next} <span>{language === 'ar' ? '←' : '→'}</span></button>
-        </div>
-      </section>
+  const Header = ({ title, back = true }) => <header className="screen-header">{back && <button className="back" onClick={() => nav('dashboard')}>‹</button>}<h2>{title}</h2><span className="header-spacer" /></header>;
+  const BottomNav = () => <nav className="bottom-nav">{[['home', t.home, 'dashboard'], ['exams', t.exams, 'dashboard'], ['profile', t.profile, 'login']].map(([key, label, target]) => <button key={key} onClick={() => nav(target)} className={screen === target ? 'active' : ''}><span>{icon[key]}</span>{label}</button>)}</nav>;
 
-      <section className="feature-section">
-        <div className="section-heading"><span className="eyebrow">{t.sectionEyebrow}</span><h2>{t.sectionTitle}</h2></div>
-        <div className="feature-grid">
-          {t.features.map(([number, title, description]) => (
-            <article className="feature-card" key={number}>
-              <span className="feature-number">{number}</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+  if (screen === 'login') return <div className="phone-page auth-page"><div className="auth-logo"><div className="logo-mark">T</div><h1>Tester <b>Ai</b></h1><p>{t.welcomeSub}</p></div><h2>{t.login}</h2><p className="muted">{language === 'ar' ? 'ادخل إلى حسابك للمتابعة' : 'Sign in to continue'}</p><input placeholder={t.email} type="email" /><input placeholder={t.password} type="password" /><button className="primary full" onClick={() => nav('dashboard')}>{t.enter} <span>→</span></button><div className="or"><span />{t.or}<span /></div><button className="outline full">◉ &nbsp; {t.google}</button><button className="outline full">♙ &nbsp; {t.create}</button><button className="link-button">{t.forgot}</button></div>;
 
-      <footer>© 2026 Tester AI · {t.footer}</footer>
-    </main>
-  );
+  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="robot-small">AI</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value="5" label={t.examsCount} /><Stat value="98%" label={t.success} /><Stat value="12" label={t.thisMonth} /><Stat value="2.5h" label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="☁" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
+
+  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><div className="provider-card selected"><span className="provider-icon">G</span><div><b>{t.gemini}</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">✓</span></div><h3 className="subheading">{t.openrouter}</h3>{['Claude 3.7 Sonnet', 'GPT-4.1', 'DeepSeek R1', 'Mistral Large', 'Gemma 4'].map((name) => <div className="provider-row" key={name}><span className="provider-mini">◈</span><b>{name}</b><span className="radio" /></div>)}<div className="safe-note">🛡 {language === 'ar' ? 'يتم توزيع الطلبات تلقائيًا لضمان أفضل أداء للجميع' : 'Requests are distributed automatically for the best performance'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
+
+  if (screen === 'upload') return <div className="phone-page"><Header title={t.upload} /><p className="center-muted">{t.uploadSub}</p><div className="upload-box"><div className="upload-icon">↥</div><h2>{t.upload}</h2><p>{t.uploadSub}</p><div className="file-types"><span>PDF</span><span>Word</span><span>PPT</span></div><input className="file-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" /></div><button className="primary full bottom-action" onClick={() => nav('config')}>{t.follow} →</button></div>;
+
+  if (screen === 'config') return <div className="phone-page"><Header title={t.config} /><p className="center-muted">{t.configSub}</p><label className="field-label">{t.questions}</label><div className="stepper"><button onClick={() => setQuestion(Math.max(5, question - 5))}>−</button><b>{question}</b><button onClick={() => setQuestion(Math.min(50, question + 5))}>+</button></div><label className="field-label">{t.difficulty}</label><div className="segmented">{[['easy', t.easy], ['medium', t.medium], ['hard', t.hard]].map(([key, label]) => <button className={difficulty === key ? 'selected' : ''} key={key} onClick={() => setDifficulty(key)}>{label}</button>)}</div><label className="field-label">{t.types}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.tf}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.multi}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.direct}</label><button className="advanced">⚙ &nbsp; {t.advanced}</button><button className="primary full bottom-action" onClick={() => nav('exam')}>{t.generate} ✨</button></div>;
+
+  if (screen === 'exam') return <div className="phone-page"><Header title={t.running} /><div className="timer">00:14:52 &nbsp;Ⅱ</div><div className="exam-progress"><span /></div><p className="question-count">{t.question} 3 {language === 'ar' ? 'من' : 'of'} {question}</p><div className="question-card"><h2>{language === 'ar' ? 'ما هو الذكاء الاصطناعي؟' : 'What is artificial intelligence?'}</h2>{[language === 'ar' ? 'مجال من مجالات الطب' : 'A medical field', language === 'ar' ? 'تقنية تحاكي الذكاء البشري' : 'Technology that mimics human intelligence', language === 'ar' ? 'نوع من أنواع البرمجة' : 'A type of programming', language === 'ar' ? 'أداة للبحث فقط' : 'A search-only tool'].map((answer, index) => <button className={`exam-answer ${index === 1 ? 'selected' : ''}`} key={answer}><span>{index === 1 ? '✓' : '○'}</span>{answer}</button>)}</div><div className="exam-actions"><button className="outline">← {t.previous}</button><button className="primary" onClick={() => nav('result')}>{t.next} →</button></div></div>;
+
+  return <div className="phone-page result-page"><div className="confetti">★</div><h1>{t.result}</h1><p>{t.resultSub}</p><div className="score-ring"><strong>92%</strong><small>{t.final}</small></div><div className="result-grid"><Stat value="23" label={t.correct} /><Stat value="2" label={t.wrong} /><Stat value="8 {language === 'ar' ? 'دقائق' : 'min'}" label={t.time} /></div><button className="primary full">{t.download} ↓</button><button className="outline full">◉ &nbsp; {t.review}</button><button className="outline full" onClick={() => nav('dashboard')}>⌂ &nbsp; {t.backHome}</button></div>;
 }
 
+function Stat({ value, label }) { return <div className="stat"><strong>{value}</strong><span>{label}</span></div>; }
+function Quick({ icon, label }) { return <button className="quick"><b>{icon}</b><span>{label}</span></button>; }
 export default App;
