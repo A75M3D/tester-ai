@@ -8,7 +8,7 @@ export function startAuthBootstrap() {
   started = true;
 
   return subscribeToAuth((user) => {
-    if (!user) return;
+    if (!user || !user.emailVerified) return;
     bootstrapUserData(user).catch((error) => {
       // Do not block the application shell. Surface this through the app's error UI later.
       console.error('Tester AI user bootstrap failed', error);

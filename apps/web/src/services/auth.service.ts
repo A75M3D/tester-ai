@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   GoogleAuthProvider,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -17,28 +18,17 @@ export const subscribeToAuth = (callback: (user: User | null) => void) => onAuth
 export async function register(email: string, password: string, fullName: string) {
   const credential = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(credential.user, { displayName: fullName });
-  await setDoc(doc(db, 'users', credential.user.uid), {
-    uid: credential.user.uid,
-    fullName,
-    email: credential.user.email,
-    photoURL: null,
-    phoneNumber: null,
-    accountStatus: 'active',
-    role: 'user',
-    preferredLanguage: 'ar',
-    emailVerified: credential.user.emailVerified,
-    totalExamsCreated: 0,
-    totalExamsCompleted: 0,
-    totalQuestionsAnswered: 0,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    lastLoginAt: serverTimestamp(),
-  });
+  await sendEmailVerification(credential.user);
+  await signOut(auth);
   return credential.user;
 }
 
 export async function login(email: string, password: string) {
   const credential = await signInWithEmailAndPassword(auth, email, password);
+  if (!credential.user.emailVerified) {
+    await signOut(auth);
+    throw new Error('EMAIL_NOT_VERIFIED');
+  }
   await setDoc(doc(db, 'users', credential.user.uid), { lastLoginAt: serverTimestamp() }, { merge: true });
   return credential.user;
 }
