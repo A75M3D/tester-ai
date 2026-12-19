@@ -36,8 +36,15 @@ service cloud.firestore {
         && unchanged('totalExamsCompleted') && unchanged('totalQuestionsAnswered');
     }
 
-    function ownsExam(uid, examId) {
-      return isOwner(uid) && get(/databases/$(database)/documents/users/$(uid)/exams/$(examId)).data.userId == uid;
+    function zeroStatistics() {
+      return request.resource.data.totalExamsCreated == 0
+        && request.resource.data.totalExamsCompleted == 0
+        && request.resource.data.totalQuestionsAnswered == 0
+        && request.resource.data.totalCorrectAnswers == 0
+        && request.resource.data.totalIncorrectAnswers == 0
+        && request.resource.data.averageScore == 0
+        && request.resource.data.highestScore == 0
+        && request.resource.data.totalStudyTimeSeconds == 0;
     }
 
     match /users/{uid} {
@@ -94,6 +101,20 @@ service cloud.firestore {
       }
     }
 
+    match /user_statistics/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.userId == uid
+        && request.resource.data.keys().hasOnly([
+          'userId', 'totalExamsCreated', 'totalExamsCompleted',
+          'totalQuestionsAnswered', 'totalCorrectAnswers', 'totalIncorrectAnswers',
+          'averageScore', 'highestScore', 'totalStudyTimeSeconds',
+          'lastActivityAt', 'updatedAt'
+        ])
+        && zeroStatistics();
+      allow update, delete: if false;
+    }
+
     match /ai_models/{modelId} {
       allow read: if isAdmin() || (resource.data.enabled == true);
       allow write: if isAdmin();
@@ -114,11 +135,6 @@ service cloud.firestore {
 
     match /security_audit_logs/{logId} {
       allow read: if isAdmin();
-      allow write: if false;
-    }
-
-    match /user_statistics/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
       allow write: if false;
     }
 
