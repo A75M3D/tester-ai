@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isAdminUser, login, loginWithGoogle, logout, register, resetPassword } from './services/auth.service';
+import { subscribeToAuth } from './services/auth.service';
 
 const copy = {
   ar: {
@@ -16,8 +18,17 @@ function App() {
   const language = mode === 'auto' ? deviceLanguage() : mode;
   const t = useMemo(() => copy[language], [language]);
   const [screen, setScreen] = useState('splash');
+  const [authUser, setAuthUser] = useState(null);
   const [question, setQuestion] = useState(3);
   const [difficulty, setDifficulty] = useState('medium');
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth((user) => {
+      setAuthUser(user);
+      if (user && ['splash', 'login', 'signup'].includes(screen)) setScreen('dashboard');
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('tester-ai-language-mode', mode);
@@ -35,9 +46,11 @@ function App() {
   const Header = ({ title, back = true }) => <header className="screen-header">{back && <button className="back" onClick={() => nav('dashboard')}>‹</button>}<h2>{title}</h2><span className="header-spacer" /></header>;
   const BottomNav = () => <nav className="bottom-nav">{[['home', t.home, 'dashboard'], ['exams', t.exams, 'dashboard'], ['profile', t.profile, 'login']].map(([key, label, target]) => <button key={key} onClick={() => nav(target)} className={screen === target ? 'active' : ''}><span>{icon[key]}</span>{label}</button>)}</nav>;
 
-  if (screen === 'login') return <div className="phone-page auth-page"><div className="auth-logo"><div className="logo-mark">T</div><h1>Tester <b>Ai</b></h1><p>{t.welcomeSub}</p></div><h2>{t.login}</h2><p className="muted">{language === 'ar' ? 'ادخل إلى حسابك للمتابعة' : 'Sign in to continue'}</p><input placeholder={t.email} type="email" /><input placeholder={t.password} type="password" /><button className="primary full" onClick={() => nav('dashboard')}>{t.enter} <span>→</span></button><div className="or"><span />{t.or}<span /></div><button className="outline full">◉ &nbsp; {t.google}</button><button className="outline full">♙ &nbsp; {t.create}</button><button className="link-button">{t.forgot}</button></div>;
+  if (['login', 'signup', 'forgot', 'admin-login'].includes(screen)) return <AuthScreen mode={screen} t={t} language={language} onMode={nav} onSuccess={(user) => { setAuthUser(user); nav(screen === 'admin-login' ? 'admin-dashboard' : 'dashboard'); }} />;
 
-  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="robot-small">AI</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value="5" label={t.examsCount} /><Stat value="98%" label={t.success} /><Stat value="12" label={t.thisMonth} /><Stat value="2.5h" label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="☁" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
+  if (screen === 'admin-dashboard') return <AdminDashboard t={t} language={language} onLogout={async () => { await logout(); setAuthUser(null); nav('login'); }} />;
+
+  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="admin-link" onClick={() => nav('admin-login')}>♙ {language === 'ar' ? 'لوحة الإدارة' : 'Admin'}</button><button className="logout-link" onClick={async () => { await logout(); setAuthUser(null); nav('login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></div><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="robot-small">AI</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value="5" label={t.examsCount} /><Stat value="98%" label={t.success} /><Stat value="12" label={t.thisMonth} /><Stat value="2.5h" label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="☁" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
 
   if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><div className="provider-card selected"><span className="provider-icon">G</span><div><b>{t.gemini}</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">✓</span></div><h3 className="subheading">{t.openrouter}</h3>{['Claude 3.7 Sonnet', 'GPT-4.1', 'DeepSeek R1', 'Mistral Large', 'Gemma 4'].map((name) => <div className="provider-row" key={name}><span className="provider-mini">◈</span><b>{name}</b><span className="radio" /></div>)}<div className="safe-note">🛡 {language === 'ar' ? 'يتم توزيع الطلبات تلقائيًا لضمان أفضل أداء للجميع' : 'Requests are distributed automatically for the best performance'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
 
@@ -49,6 +62,48 @@ function App() {
 
   return <div className="phone-page result-page"><div className="confetti">★</div><h1>{t.result}</h1><p>{t.resultSub}</p><div className="score-ring"><strong>92%</strong><small>{t.final}</small></div><div className="result-grid"><Stat value="23" label={t.correct} /><Stat value="2" label={t.wrong} /><Stat value="8 {language === 'ar' ? 'دقائق' : 'min'}" label={t.time} /></div><button className="primary full">{t.download} ↓</button><button className="outline full">◉ &nbsp; {t.review}</button><button className="outline full" onClick={() => nav('dashboard')}>⌂ &nbsp; {t.backHome}</button></div>;
 }
+
+function AuthScreen({ mode, t, language, onMode, onSuccess }) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const isAdmin = mode === 'admin-login';
+  const isSignup = mode === 'signup';
+  const isForgot = mode === 'forgot';
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setLoading(true); setError('');
+    try {
+      if (isForgot) {
+        await resetPassword(email);
+        setError(language === 'ar' ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك.' : 'Password reset link sent to your email.');
+      } else if (isSignup) {
+        const user = await register(email, password, name);
+        onSuccess(user);
+      } else {
+        const user = await login(email, password);
+        if (isAdmin && !(await isAdminUser(user))) {
+          await logout();
+          throw new Error(language === 'ar' ? 'هذا الحساب لا يملك صلاحية دخول لوحة الإدارة.' : 'This account is not authorized to access the admin dashboard.');
+        }
+        onSuccess(user);
+      }
+    } catch (value) {
+      setError(value instanceof Error ? value.message : (language === 'ar' ? 'حدث خطأ. تحقق من البيانات وحاول مرة أخرى.' : 'Something went wrong. Check your details and try again.'));
+    } finally { setLoading(false); }
+  };
+
+  const title = isAdmin ? (language === 'ar' ? 'دخول لوحة الإدارة' : 'Admin dashboard login') : isSignup ? t.create : isForgot ? t.forgot : t.login;
+  const subtitle = isAdmin ? (language === 'ar' ? 'هذه الصفحة مخصصة للمشرفين المصرح لهم فقط.' : 'This area is restricted to authorized administrators.') : isSignup ? (language === 'ar' ? 'أنشئ حسابك وابدأ رحلتك التعليمية.' : 'Create your account and start learning.') : isForgot ? (language === 'ar' ? 'سنرسل رابطًا آمنًا إلى بريدك الإلكتروني.' : 'We will send a secure link to your email.') : t.welcomeSub;
+
+  return <div className="phone-page auth-page"><div className={`auth-banner ${isAdmin ? 'admin-banner' : ''}`}><div className="logo-mark">{isAdmin ? '♙' : 'T'}</div><h1>{isAdmin ? 'Tester <b>Admin</b>' : <>Tester <b>Ai</b></>}</h1><p>{subtitle}</p></div><h2>{title}</h2><p className="muted">{isAdmin ? (language === 'ar' ? 'استخدم حساب Firebase المصرح له' : 'Use an authorized Firebase account') : ''}</p><form onSubmit={submit} className="auth-form">{isSignup && <input required minLength="2" value={name} onChange={(event) => setName(event.target.value)} placeholder={language === 'ar' ? 'الاسم الكامل' : 'Full name'} />}{!isAdmin || isAdmin ? <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'البريد الإلكتروني للمشرف' : 'Admin email') : t.email} /> : null}{!isForgot && <div className="password-field"><input required minLength="6" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'كلمة مرور المشرف' : 'Admin password') : t.password} /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? '◉' : '○'}</button></div>}{error && <p className="auth-error">{error}</p>}<button disabled={loading} className="primary full">{loading ? '…' : isForgot ? (language === 'ar' ? 'إرسال الرابط' : 'Send reset link') : isAdmin ? (language === 'ar' ? 'دخول المشرف' : 'Admin sign in') : isSignup ? t.create : t.enter} <span>→</span></button></form>{!isAdmin && !isForgot && <><div className="or"><span />{t.or}<span /></div><button className="outline full" onClick={async () => { setError(''); try { const user = await loginWithGoogle(); onSuccess(user); } catch (value) { setError(value instanceof Error ? value.message : 'Google sign-in failed'); } }}>◉ &nbsp; {t.google}</button></>}{!isAdmin && <button className="link-button" onClick={() => onMode(isForgot ? 'login' : isSignup ? 'login' : 'signup')}>{isForgot ? t.login : isSignup ? t.login : t.create}</button>}{!isAdmin && !isSignup && <button className="link-button" onClick={() => onMode('forgot')}>{t.forgot}</button>}{!isAdmin && <button className="admin-entry" onClick={() => onMode('admin-login')}>{language === 'ar' ? 'دخول لوحة الإدارة' : 'Admin dashboard login'}</button>}{isAdmin && <button className="link-button" onClick={() => onMode('login')}>{language === 'ar' ? 'العودة لتسجيل المستخدم' : 'Back to user login'}</button>}</div>;
+}
+
+function AdminDashboard({ t, language, onLogout }) { return <div className="phone-page admin-page"><header className="screen-header"><span className="admin-shield">♙</span><h2>{language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'}</h2><button className="logout-link" onClick={onLogout}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></header><div className="admin-hero"><span>SECURE ADMIN</span><h1>{language === 'ar' ? 'مرحبًا بك في مركز التحكم' : 'Welcome to the control center'}</h1><p>{language === 'ar' ? 'هذه المساحة متاحة للحسابات المصرح لها فقط.' : 'This area is available only to authorized accounts.'}</p></div><div className="stat-grid"><Stat value="0" label={language === 'ar' ? 'المستخدمون' : 'Users'} /><Stat value="0" label={language === 'ar' ? 'الاختبارات' : 'Exams'} /><Stat value="0" label={language === 'ar' ? 'طلبات AI' : 'AI requests'} /><Stat value="OK" label={language === 'ar' ? 'حالة النظام' : 'System health'} /></div><h2 className="section-title">{language === 'ar' ? 'إدارة المنصة' : 'Platform management'}</h2><div className="admin-actions"><button>{t.api}<small>{language === 'ar' ? 'النماذج والمزودون' : 'Models and providers'}</small></button><button>{language === 'ar' ? 'المستخدمون' : 'Users'}<small>{language === 'ar' ? 'الحسابات والصلاحيات' : 'Accounts and roles'}</small></button><button>{language === 'ar' ? 'السجلات الأمنية' : 'Security logs'}<small>{language === 'ar' ? 'مراجعة النشاط' : 'Review activity'}</small></button></div></div>; }
 
 function Stat({ value, label }) { return <div className="stat"><strong>{value}</strong><span>{label}</span></div>; }
 function Quick({ icon, label }) { return <button className="quick"><b>{icon}</b><span>{label}</span></button>; }

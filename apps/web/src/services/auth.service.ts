@@ -1,7 +1,9 @@
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  GoogleAuthProvider,
   sendPasswordResetEmail,
+  signInWithPopup,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -39,6 +41,17 @@ export async function login(email: string, password: string) {
   const credential = await signInWithEmailAndPassword(auth, email, password);
   await setDoc(doc(db, 'users', credential.user.uid), { lastLoginAt: serverTimestamp() }, { merge: true });
   return credential.user;
+}
+
+export async function loginWithGoogle() {
+  const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+  await setDoc(doc(db, 'users', credential.user.uid), { lastLoginAt: serverTimestamp() }, { merge: true });
+  return credential.user;
+}
+
+export async function isAdminUser(user: User) {
+  const token = await user.getIdTokenResult(true);
+  return token.claims.admin === true;
 }
 
 export const logout = () => signOut(auth);
