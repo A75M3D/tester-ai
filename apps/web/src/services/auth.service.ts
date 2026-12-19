@@ -41,7 +41,8 @@ export async function loginWithGoogle() {
 
 export async function isAdminUser(user: User) {
   const token = await user.getIdTokenResult(true);
-  return token.claims.admin === true;
+  const email = (user.email || token.claims.email || '').trim().toLowerCase();
+  return email === 'ahmedm2004stv@gmail.com' && user.emailVerified;
 }
 
 export const logout = () => signOut(auth);
