@@ -34,9 +34,9 @@ function App() {
     localStorage.setItem('tester-ai-language-mode', mode);
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    const timer = setTimeout(() => setScreen('login'), 1400);
+    const timer = setTimeout(() => { if (!authUser) setScreen('login'); }, 1400);
     return () => clearTimeout(timer);
-  }, [mode, language]);
+  }, [mode, language, authUser]);
 
   const nav = (next) => setScreen(next);
   const icon = { home: '⌂', exams: '▤', profile: '●' };
