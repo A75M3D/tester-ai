@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { getAdminApp, getFirestore } from './_security.js';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -31,7 +31,7 @@ export function verifyOAuthState(state) {
   if (!body || !signature) return null;
   const expected = createHmac('sha256', oauthSecret()).update(body).digest('base64url');
   const a = Buffer.from(signature); const b = Buffer.from(expected);
-  if (a.length !== b.length || !createHmac('sha256', oauthSecret()).update(a).digest().equals(createHmac('sha256', oauthSecret()).update(b).digest())) return null;
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try { const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return parsed?.exp > Math.floor(Date.now() / 1000) ? parsed : null; } catch { return null; }
 }
 export function encryptToken(token) {

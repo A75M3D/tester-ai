@@ -181,6 +181,13 @@ function App() {
   }, [authUser?.uid]);
 
   useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('drive');
+    if (result === 'connected') setExamNotice(language === 'ar' ? 'تم ربط Google Drive الشخصي بنجاح. ملفاتك ستبقى داخل حسابك.' : 'Your personal Google Drive is connected. Your files remain in your account.');
+    if (result === 'error') setExamError(language === 'ar' ? 'تعذر ربط Google Drive. حاول مرة أخرى.' : 'Google Drive could not be connected. Try again.');
+    if (result) window.history.replaceState({}, '', window.location.pathname);
+  }, [language]);
+
+  useEffect(() => {
     const uid = authUser?.uid;
     if (!uid || screen !== 'exams') return undefined;
     let active = true;
