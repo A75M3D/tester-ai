@@ -464,7 +464,32 @@ function App() {
 
   if (screen === 'profile') return <div className="phone-page"><Header title={t.profile} /><section className="admin-panel profile-card"><div className="admin-avatar">{(authUser?.displayName || authUser?.email || 'U').slice(0, 1).toUpperCase()}</div><h2>{authUser?.displayName || (language === 'ar' ? 'حسابي' : 'My account')}</h2><p>{authUser?.email || ''}</p><span className="secure-label"><i className="secure-dot" />{language === 'ar' ? 'البريد الإلكتروني مؤكد' : 'Email verified'}</span></section><button className="outline full" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>{language === 'ar' ? 'تسجيل الخروج' : 'Sign out'}</button><BottomNav /></div>;
 
-  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><button className={`provider-card ${providerChoice === 'gemini' ? 'selected' : ''}`} onClick={() => setProviderChoice('gemini')}><span className="provider-icon">G</span><div><b>Gemini</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">{providerChoice === 'gemini' ? '✓' : '○'}</span></button><button className={`provider-card ${providerChoice === 'openrouter' ? 'selected' : ''}`} onClick={() => setProviderChoice('openrouter')}><span className="provider-icon">◈</span><div><b>OpenRouter</b><small>{language === 'ar' ? 'اختر نموذج OpenRouter يدوياً' : 'Choose an OpenRouter model manually'}</small></div><span className="check">{providerChoice === 'openrouter' ? '✓' : '○'}</span></button>{providerChoice === 'openrouter' && <><label className="field-label" htmlFor="openrouter-model">{language === 'ar' ? 'اختر النموذج' : 'Select model'}</label><select id="openrouter-model" className="provider-model-select" value={openRouterModel} onChange={(event) => setOpenRouterModel(event.target.value)}>{OPENROUTER_MODELS.map(({ id, label }) => <option key={id} value={id}>{label}{id === 'openrouter/free' ? ' · Default' : ''}</option>)}</select></>}<div className="safe-note">{language === 'ar' ? 'مفاتيح API محفوظة على الخادم ولا تُرسل إلى المتصفح.' : 'API keys stay on the server and are never sent to the browser.'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
+  if (screen === 'provider') return <div className="phone-page provider-page">
+    <Header title={t.providerTitle} />
+    <p className="center-muted">{t.providerSub}</p>
+    <button type="button" aria-pressed={providerChoice === 'gemini'} className={`provider-card gemini-provider ${providerChoice === 'gemini' ? 'selected' : ''}`} onClick={() => setProviderChoice('gemini')}>
+      <span className="provider-icon">G</span>
+      <span className="provider-card-copy"><b>Gemini API</b><small className="provider-server-badge">Basic Server</small><small>{t.default} · {t.fastest}</small></span>
+      <span className="check" aria-hidden="true">{providerChoice === 'gemini' ? '✓' : '○'}</span>
+    </button>
+    <button type="button" aria-pressed={providerChoice === 'openrouter'} className={`provider-card openrouter-provider ${providerChoice === 'openrouter' ? 'selected' : ''}`} onClick={() => setProviderChoice('openrouter')}>
+      <span className="provider-icon">◈</span>
+      <span className="provider-card-copy"><b>OpenRouter</b><small>{language === 'ar' ? 'اختر النموذج يدويًا' : 'Choose a model manually'}</small></span>
+      <span className="check" aria-hidden="true">{providerChoice === 'openrouter' ? '✓' : '○'}</span>
+    </button>
+    {providerChoice === 'openrouter' && <>
+      <section className="server-pool" aria-label={language === 'ar' ? 'خوادم OpenRouter' : 'OpenRouter server pool'}>
+        <div className="server-pool-heading"><span className="server-pool-icon">⌘</span><span><b>{language === 'ar' ? 'خوادم OpenRouter' : 'OpenRouter servers'}</b><small>{language === 'ar' ? 'ست خانات آمنة على الخادم' : 'Six secure server-side slots'}</small></span><span className="server-pool-count">6 SLOTS</span></div>
+        <div className="server-pool-grid">{Array.from({ length: 6 }, (_, index) => <div className="server-slot" key={index}><span className="server-slot-icon">{String(index).padStart(2, '0')}</span><b>Server {index}</b></div>)}</div>
+        <p>{language === 'ar' ? 'تظهر أسماء الخوادم فقط؛ قيم المفاتيح وتفاصيلها لا تُعرض في الواجهة.' : 'Server labels only. Key values and secret details are never shown here.'}</p>
+      </section>
+      <div className="model-picker-heading"><span className="model-picker-icon">◇</span><span><b>{language === 'ar' ? 'نموذج الذكاء الاصطناعي' : 'AI model'}</b><small>{language === 'ar' ? 'اختيار يدوي · الافتراضي مجاني' : 'Manual selection · free default'}</small></span></div>
+      <label className="visually-hidden" htmlFor="openrouter-model">{language === 'ar' ? 'اختر النموذج' : 'Select model'}</label>
+      <select id="openrouter-model" className="provider-model-select" value={openRouterModel} onChange={(event) => setOpenRouterModel(event.target.value)}>{OPENROUTER_MODELS.map(({ id, label }) => <option key={id} value={id}>{label}{id === 'openrouter/free' ? ' · Default' : ''}</option>)}</select>
+    </>}
+    <div className="safe-note"><span aria-hidden="true">▣</span>{language === 'ar' ? 'المفاتيح محفوظة بأمان على الخادم ولا تُرسل إلى المتصفح.' : 'API keys stay securely on the server and are never sent to your browser.'}</div>
+    <button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button>
+  </div>;
 
   if (screen === 'upload') return (
     <div className="phone-page">
