@@ -9,10 +9,10 @@ function appOrigin(req) {
   return `${forwarded}://${host}`;
 }
 export default async function handler(req, res) {
-  if (methodNotAllowed(req, res, req.method === 'GET' ? 'GET' : 'POST')) return;
-  let identity;
-  try { identity = await requireVerifiedUser(req); } catch (error) { return json(res, error.statusCode || 401, { error: 'Authentication required.' }); }
   try {
+    if (methodNotAllowed(req, res, req.method === 'GET' ? 'GET' : 'POST')) return;
+    let identity;
+    try { identity = await requireVerifiedUser(req); } catch (error) { return json(res, error.statusCode || 401, { error: 'Authentication required.' }); }
     const connected = await hasDriveConnection(identity.uid);
     if (req.method === 'GET') return json(res, 200, { connected });
     if (connected && req.body?.force !== true) return json(res, 200, { connected: true });
@@ -23,5 +23,8 @@ export default async function handler(req, res) {
     await getFirestore(getAdminApp()).doc(`google_drive_oauth_states/${nonce}`).set({ uid: identity.uid, redirectUri, expiresAt: new Date(Date.now() + 600_000) });
     const params = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID || '', redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: DRIVE_SCOPE, state });
     return json(res, 200, { connected: false, authorizationUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params}` });
-  } catch { return json(res, 503, { error: 'Google Drive connection is unavailable.' }); }
+  } catch (error) {
+    console.error('google-drive-connect failed', error instanceof Error ? error.message : 'unknown error');
+    return json(res, 503, { error: 'Google Drive connection is unavailable.' });
+  }
 }
