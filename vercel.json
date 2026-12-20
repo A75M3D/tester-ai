@@ -1,0 +1,7 @@
+{
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @tester-ai/web build",
+  "outputDirectory": "apps/web/dist",
+  "framework": "vite",
+  "cleanUrls": true
+}
