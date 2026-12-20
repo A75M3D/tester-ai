@@ -139,4 +139,4 @@ export async function consumeRateLimit(uid, action, { limit = 8, windowMs = 60 *
   });
 }
 
-export { FieldValue, getFirestore };
+export { FieldValue, getFirestore, Timestamp };
