@@ -2,13 +2,14 @@
   "name": "tester-ai",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "AI-powered exam generation platform",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "build": "pnpm -r build",
     "dev": "pnpm -r --parallel dev",
     "lint": "pnpm -r lint",
-    "test": "pnpm -r test",
+    "test": "node --test",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write ."
   },

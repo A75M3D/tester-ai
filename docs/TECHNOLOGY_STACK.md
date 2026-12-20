@@ -1,9 +1,9 @@
 # Tester AI — Technology Stack
 
-The free deployment uses React + Vite, modern responsive CSS, React Router, Firebase Authentication, Cloud Firestore, and private Firebase Storage. The interface supports Arabic RTL and English LTR with automatic or manual language selection.
+The application uses React + Vite, responsive CSS, Firebase Authentication, Cloud Firestore, Vercel Functions, and private Google Drive uploads. The interface supports Arabic RTL and English LTR with automatic or manual language selection. Firebase Storage is deny-all because it is not part of the active upload flow.
 
-Cloud Functions are intentionally not enabled in this free deployment. Gemini/OpenRouter calls, OCR, server-side scoring, provider key management, rate limiting, and administrator custom-claim assignment must not be moved into the React client because that would expose secrets and allow tampering. These operations remain disabled until a trusted backend with secret management is available.
+Gemini/OpenRouter calls, server-side exam scoring, provider key management, and rate limiting run only in Vercel Functions. Google Drive credentials, Firebase Admin credentials, and AI provider keys must remain in Vercel server environment variables; the React client never receives them. OCR/text extraction for supported documents runs locally in the browser, while the server owns answer keys and final scoring.
 
-Firebase browser configuration values are public client configuration only. No provider keys, Firebase Admin credentials, service-account JSON, or other server-side secrets may be stored in the repository, Vite environment variables, browser storage, Firestore, or Storage.
+Firebase browser configuration values are public client configuration only. No provider keys, Firebase Admin credentials, service-account JSON, or other server-side secrets may be stored in the repository, Vite environment variables, browser storage, Firestore, or Storage. Live service behavior depends on deploying the Vercel Functions and configuring their secrets.
 
-See `docs/FREE_SECURITY_ARCHITECTURE.md` for the security boundary and intentional free-plan limitations.
+See `docs/VERCEL_DRIVE_SETUP.md` for deployment requirements and `docs/FREE_SECURITY_ARCHITECTURE.md` for the security boundary.

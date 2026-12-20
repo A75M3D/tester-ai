@@ -1,9 +1,9 @@
 export type Language = 'ar' | 'en';
 export type AccountStatus = 'active' | 'suspended' | 'pending';
 export type UserRole = 'user' | 'admin';
-export type ExamStatus = 'processing' | 'ready' | 'failed';
+export type ExamStatus = 'ready' | 'completed';
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'mixed';
-export type QuestionType = 'mcq' | 'true_false' | 'multiple_select' | 'direct';
+export type QuestionType = 'single' | 'true-false' | 'multiple';
 
 export interface UserProfile {
   uid: string;
@@ -28,7 +28,9 @@ export interface ExamSummary {
   userId: string;
   title: string;
   sourceFileName: string;
-  sourceFileType: 'pdf' | 'doc' | 'docx' | 'ppt' | 'pptx';
+  sourceFileType: 'pdf' | 'docx' | 'pptx';
+  sourceFileSize: number;
+  sourceFileId: string;
   aiProvider: 'gemini' | 'openrouter';
   modelId: string;
   language: Language;

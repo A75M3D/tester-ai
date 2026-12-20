@@ -9,12 +9,13 @@ The following schema is the canonical application contract. Every document has a
 | Collection/path | Document ID | Purpose | Client access |
 |---|---|---|---|
 | `users/{uid}` | Firebase Auth UID | Profile, status, language, counters | Owner read; limited owner update; admin read |
-| `users/{uid}/exams/{examId}` | Auto ID / `examId` | Exam configuration and lifecycle | Owner read/create/update; admin read |
-| `users/{uid}/exams/{examId}/questions/{questionId}` | Auto ID | Question content and protected answer reference | Owner read; backend-only write |
-| `users/{uid}/attempts/{attemptId}` | Auto ID | In-progress and submitted attempts | Owner read/create/update; no delete |
+| `users/{uid}/files/{fileId}` | Google Drive file ID | Verified Drive file metadata; never a public download link | Owner/admin read; backend-only write |
+| `users/{uid}/exams/{examId}` | UUID / `examId` | Exam configuration and lifecycle | Owner read; backend-only write; admin read |
+| `users/{uid}/exams/{examId}/questions/{questionId}` | UUID / `questionId` | Public question content without answer keys | Owner read; backend-only write |
+| `users/{uid}/attempts/{attemptId}` | UUID / `attemptId` | Submitted answers and server-scored review | Owner/admin read; backend-only write |
 | `users/{uid}/notifications/{notificationId}` | Auto ID | User notifications | Owner read and `isRead` update |
 | `users/{uid}/support_messages/{messageId}` | Auto ID | Support conversations | Owner create/read; admin update |
-| `user_statistics/{uid}` | User UID | Aggregated learning statistics | Owner/admin read; backend-only write |
+| `user_statistics/{uid}` | User UID | Aggregated learning statistics | Owner/admin read; backend-only write except an optional zero-only initialization |
 | `ai_models/{modelId}` | Stable model ID | Approved model catalog | Enabled models read; admin write |
 | `ai_api_keys/{keyId}` | Auto ID | Non-secret key metadata only | Admin only |
 | `ai_usage_logs/{logId}` | Auto ID | Sanitized usage telemetry | Owner/admin read; backend-only write |
@@ -31,20 +32,22 @@ The client may update only `fullName`, `photoURL`, `phoneNumber`, `preferredLang
 
 ### `users/{uid}/exams/{examId}`
 
-`examId`, `userId`, `title`, `description`, `sourceFileName`, `sourceFileType`, `sourceFileSize`, `sourceFilePath`, `aiProvider`, `modelId`, `language`, `difficulty`, `totalQuestions`, `questionTypes`, `durationMinutes`, `shuffleQuestions`, `shuffleAnswers`, `showAnswersAfterEachQuestion`, `status`, `createdAt`, `updatedAt`, and `completedAt`.
+`examId`, `userId`, `title`, `sourceFileName`, `sourceFileType` (`pdf|docx|pptx`), `sourceFileSize`, `sourceFileId` (private Drive identifier), `aiProvider`, `modelId`, `language`, `difficulty`, `totalQuestions`, `status`, `createdAt`, `updatedAt`, and `completedAt`.
 
-Allowed status values are `processing`, `ready`, and `failed`. Trusted answer keys and final scoring data are not client-writable.
+Status values used by the API are `ready` and `completed`. A completed exam remains available for additional attempts; each submission creates a separate attempt. Trusted answer keys and final scoring data are not client-writable.
 
 ### Questions, attempts, and operational documents
 
-Questions contain `questionId`, `examId`, `userId`, `questionNumber`, `questionText`, `questionType`, `options`, `explanation`, `difficulty`, `sourceReference`, and `createdAt`. Correct answers must not be exposed before permitted submission.
+Questions contain `questionId`, `examId`, `userId`, `questionNumber`, `text`, `type` (`single|multiple|true-false`), `options`, `explanation`, optional `source`, and server timestamps. They never contain correct answer indexes.
 
-Attempts contain `attemptId`, `examId`, `userId`, `answers`, `totalQuestions`, `answeredQuestions`, `correctAnswers`, `incorrectAnswers`, `unansweredQuestions`, `score`, `percentage`, `durationSeconds`, `status`, `startedAt`, `submittedAt`, and `createdAt`. Final score fields are backend-controlled; the free client-only deployment must not claim server-validated scoring.
+Attempts contain `attemptId`, `examId`, `userId`, `answers` (per-question `selected`, `correct`, and `isCorrect`, written only after submission), `totalQuestions`, `answeredQuestions`, `correctAnswers`, `incorrectAnswers`, `unansweredQuestions`, `score`, `percentage`, `durationSeconds`, `status`, `startedAt`, `submittedAt`, and `createdAt`. Firebase rules make all attempt writes server-only.
+
+`user_statistics/{uid}` contains `userId`, `totalExamsCreated`, `totalExamsCompleted` (submitted attempts), `totalQuestionsAnswered`, `totalCorrectAnswers`, `totalIncorrectAnswers`, `averageScore`, `highestScore`, `totalStudyTimeSeconds`, `lastActivityAt`, and `updatedAt`.
 
 Notifications contain `notificationId`, `userId`, `title`, `message`, `type`, `isRead`, and `createdAt`. Support messages contain `messageId`, `userId`, `subject`, `message`, `status`, `adminReply`, `createdAt`, and `updatedAt`.
 
 `ai_models` contains `modelId`, `provider`, `displayName`, `description`, `enabled`, `isDefault`, `isFree`, `availabilityStatus`, `supportedFileTypes`, `supportedLanguages`, `createdAt`, and `updatedAt`. `ai_api_keys` must contain metadata and a secret reference only; raw keys are forbidden. Usage logs must never contain keys, passwords, full documents, or sensitive prompts.
 
-## Free-plan security boundary
+## Server-only collections and security boundary
 
-The rules and schema are prepared now. Server-controlled writes, AI generation, OCR, and final scoring remain unavailable until a trusted backend is connected. Do not weaken rules to make these operations appear to work from the browser.
+`private_exam_answer_keys/{examId}`, `drive_upload_sessions/{uploadId}`, and `api_rate_limits/{uid_action}` are inaccessible to clients. `/api/generate-exam` writes public question documents and the separate private key in one Firestore batch. `/api/submit-exam` checks answers inside a transaction and only then returns/persists the answer review, so a client cannot fetch correct indexes before its first submission. Vercel Functions require Firebase Admin credentials, provider keys, and Google Drive credentials in server-only environment variables. Local builds do not prove those credentials or live services are configured.

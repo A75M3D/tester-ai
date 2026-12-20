@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { isAdminUser, login, loginWithGoogle, logout, register, resetPassword } from './services/auth.service';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { authErrorMessage, isAdminUser, login, loginWithGoogle, logout, refreshVerifiedLogin, register, resendVerificationEmail, resetPassword } from './services/auth.service';
 import { subscribeToAuth } from './services/auth.service';
 import { getUserStatistics } from './services/users.service';
-import { extractExamDocument, generateExamFromDocument } from './services/exam.service';
+import { auth } from './lib/firebase';
+import { extractDocumentText } from './services/documentText';
+import { generateExam, getExamQuestions, listExamAttempts, listUserExams, submitExam } from './services/exams.service';
 
 const copy = {
   ar: {
-    brand: 'Tester Ai', tagline: 'أنشئ اختبارًا تلقائيًا من ملفاتك، واختبر نفسك وصحّح أخطاءك', welcome: 'اختبر معرفتك بثقة', welcomeSub: 'تعلّم بوضوح، وتقدّم بثبات', login: 'تسجيل الدخول', email: 'البريد الإلكتروني', password: 'كلمة المرور', enter: 'دخول', or: 'أو', google: 'باستخدام Google', create: 'إنشاء حساب جديد', forgot: 'نسيت كلمة المرور؟', home: 'الرئيسية', exams: 'اختباراتي', profile: 'الملف الشخصي', dashboard: 'مرحبًا بك في Tester AI', createExam: 'أنشئ اختباراتك من ملفاتك بسهولة', start: 'ابدأ الآن', stats: 'إحصائياتك', examsCount: 'اختباراتي', success: 'معدل النجاح', thisMonth: 'هذا الشهر', studyTime: 'وقت التعلم', quick: 'أدوات سريعة', settings: 'الإعدادات', api: 'مدير API', help: 'المساعدة', providerTitle: 'اختر مصدر الاختبار', providerSub: 'اختر المصدر المناسب لإنشاء اختبارك', gemini: 'Gemini API', default: 'الافتراضي', fastest: 'الأفضل والأسرع', openrouter: 'خيارات OpenRouter', save: 'حفظ الاختيار', upload: 'رفع ملفك', uploadSub: 'اسحب وأفلت ملفًا هنا أو اختر من جهازك', follow: 'متابعة', config: 'إعدادات الاختبار', configSub: 'خصص اختبارك حسب احتياجاتك', questions: 'عدد الأسئلة', difficulty: 'مستوى الصعوبة', easy: 'سهل', medium: 'متوسط', hard: 'صعب', types: 'أنواع الأسئلة', tf: 'صح أم خطأ', multi: 'اختيار من متعدد', direct: 'اختيار متعدد', advanced: 'خيارات متقدمة', generate: 'إنشاء الاختبار', running: 'الاختبار قيد التنفيذ', question: 'السؤال', next: 'التالي', previous: 'السابق', result: 'ممتاز!', resultSub: 'لقد أكملت الاختبار بنجاح', final: 'النتيجة النهائية', correct: 'الإجابات الصحيحة', wrong: 'الإجابات الخاطئة', time: 'الوقت المستغرق', download: 'تحميل النتيجة PDF', review: 'مراجعة الإجابات', backHome: 'العودة إلى الرئيسية', language: 'اللغة', auto: 'تلقائي', english: 'English', arabic: 'العربية', update: 'تحديث التطبيق'
+    brand: 'Tester Ai', tagline: 'أنشئ اختبارًا تلقائيًا من ملفاتك، واختبر نفسك وصحّح أخطاءك', welcome: 'اختبر معرفتك بثقة', welcomeSub: 'تعلّم بوضوح، وتقدّم بثبات', login: 'تسجيل الدخول', email: 'البريد الإلكتروني', password: 'كلمة المرور', enter: 'دخول', or: 'أو', google: 'باستخدام Google', create: 'إنشاء حساب جديد', forgot: 'نسيت كلمة المرور؟', home: 'الرئيسية', exams: 'اختباراتي', profile: 'الملف الشخصي', dashboard: 'مرحبًا بك في Tester AI', createExam: 'أنشئ اختباراتك من ملفاتك بسهولة', start: 'ابدأ الآن', stats: 'إحصائياتك', examsCount: 'اختباراتي', success: 'معدل النجاح', completed: 'الاختبارات المكتملة', studyTime: 'وقت التعلم', quick: 'أدوات سريعة', settings: 'الإعدادات', api: 'مدير API', help: 'المساعدة', providerTitle: 'اختر مصدر الاختبار', providerSub: 'اختر المصدر المناسب لإنشاء اختبارك', gemini: 'Gemini API', default: 'الافتراضي', fastest: 'الأفضل والأسرع', openrouter: 'خيارات OpenRouter', save: 'حفظ الاختيار', upload: 'رفع ملفك', uploadSub: 'اختر ملفًا من جهازك للرفع', follow: 'متابعة', config: 'إعدادات الاختبار', configSub: 'خصص اختبارك حسب احتياجاتك', questions: 'عدد الأسئلة', difficulty: 'مستوى الصعوبة', easy: 'سهل', medium: 'متوسط', hard: 'صعب', types: 'أنواع الأسئلة', tf: 'صح أم خطأ', multi: 'اختيار من متعدد', direct: 'اختيار متعدد', advanced: 'خيارات متقدمة', generate: 'إنشاء الاختبار', running: 'الاختبار قيد التنفيذ', question: 'السؤال', next: 'التالي', previous: 'السابق', result: 'ممتاز!', resultSub: 'لقد أكملت الاختبار بنجاح', final: 'النتيجة النهائية', correct: 'الإجابات الصحيحة', wrong: 'الإجابات الخاطئة', time: 'الوقت المستغرق', download: 'تحميل النتيجة PDF', review: 'مراجعة الإجابات', backHome: 'العودة إلى الرئيسية', language: 'اللغة', auto: 'تلقائي', english: 'English', arabic: 'العربية'
   },
   en: {
-    brand: 'Tester Ai', tagline: 'Create a test from your files, test yourself, and correct your mistakes', welcome: 'Test your knowledge with confidence', welcomeSub: 'Learn clearly, progress steadily', login: 'Sign in', email: 'Email address', password: 'Password', enter: 'Sign in', or: 'or', google: 'Continue with Google', create: 'Create a new account', forgot: 'Forgot password?', home: 'Home', exams: 'My exams', profile: 'Profile', dashboard: 'Welcome to Tester AI', createExam: 'Create tests from your files with ease', start: 'Get started', stats: 'Your statistics', examsCount: 'My tests', success: 'Success rate', thisMonth: 'This month', studyTime: 'Study time', quick: 'Quick tools', settings: 'Settings', api: 'Provider settings', help: 'Help', providerTitle: 'Choose a test source', providerSub: 'Choose the right source for your test', gemini: 'Gemini API', default: 'Default', fastest: 'Best and fastest', openrouter: 'OpenRouter options', save: 'Save selection', upload: 'Upload your file', uploadSub: 'Drag and drop a file here or choose from your device', follow: 'Continue', config: 'Test settings', configSub: 'Customize your test to fit your needs', questions: 'Number of questions', difficulty: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', types: 'Question types', tf: 'True or false', multi: 'Multiple choice', direct: 'Multiple select', advanced: 'Advanced options', generate: 'Create test', running: 'Test in progress', question: 'Question', next: 'Next', previous: 'Previous', result: 'Excellent!', resultSub: 'You completed the test successfully', final: 'Final score', correct: 'Correct answers', wrong: 'Wrong answers', time: 'Time spent', download: 'Download result PDF', review: 'Review answers', backHome: 'Back to home', language: 'Language', auto: 'Automatic', english: 'English', arabic: 'العربية', update: 'Refresh app'
+    brand: 'Tester Ai', tagline: 'Create a test from your files, test yourself, and correct your mistakes', welcome: 'Test your knowledge with confidence', welcomeSub: 'Learn clearly, progress steadily', login: 'Sign in', email: 'Email address', password: 'Password', enter: 'Sign in', or: 'or', google: 'Continue with Google', create: 'Create a new account', forgot: 'Forgot password?', home: 'Home', exams: 'My exams', profile: 'Profile', dashboard: 'Welcome to Tester AI', createExam: 'Create tests from your files with ease', start: 'Get started', stats: 'Your statistics', examsCount: 'My tests', success: 'Success rate', completed: 'Completed tests', studyTime: 'Study time', quick: 'Quick tools', settings: 'Settings', api: 'Provider settings', help: 'Help', providerTitle: 'Choose a test source', providerSub: 'Choose the right source for your test', gemini: 'Gemini API', default: 'Default', fastest: 'Best and fastest', openrouter: 'OpenRouter options', save: 'Save selection', upload: 'Upload your file', uploadSub: 'Upload a file from your device', follow: 'Continue', config: 'Test settings', configSub: 'Customize your test to fit your needs', questions: 'Number of questions', difficulty: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', types: 'Question types', tf: 'True or false', multi: 'Multiple choice', direct: 'Multiple select', advanced: 'Advanced options', generate: 'Create test', running: 'Test in progress', question: 'Question', next: 'Next', previous: 'Previous', result: 'Excellent!', resultSub: 'You completed the test successfully', final: 'Final score', correct: 'Correct answers', wrong: 'Wrong answers', time: 'Time spent', download: 'Download result PDF', review: 'Review answers', backHome: 'Back to home', language: 'Language', auto: 'Automatic', english: 'English', arabic: 'العربية'
   }
 };
 
@@ -29,74 +31,399 @@ async function refreshApplication() {
   window.location.reload();
 }
 
+const DRIVE_MIME_TYPES = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+
+async function postAuthenticatedJson(path, user, payload, signal) {
+  const token = await user.getIdToken();
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'same-origin',
+    signal,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Request failed.');
+  return result;
+}
+
+async function uploadDocumentToDrive(file, user, { onProgress, onPhase, isCurrent, setCancel }) {
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  const mimeType = DRIVE_MIME_TYPES[extension];
+  if (!mimeType) throw new Error('Unsupported file type.');
+  let request;
+  const controller = new AbortController();
+  const cancel = () => { controller.abort(); if (request && request.readyState !== XMLHttpRequest.DONE) request.abort(); };
+  setCancel(cancel);
+  const assertCurrent = () => { if (!isCurrent()) { cancel(); throw new Error('Upload was cancelled.'); } };
+  try {
+    onPhase('session');
+    const session = await postAuthenticatedJson('/api/google-drive-upload', user, { fileName: file.name, mimeType, size: file.size }, controller.signal);
+    if (typeof session.uploadId !== 'string' || typeof session.sessionUrl !== 'string') throw new Error('Invalid upload session response.');
+    const sessionUrl = new URL(session.sessionUrl);
+    if (sessionUrl.protocol !== 'https:' || sessionUrl.hostname !== 'www.googleapis.com') throw new Error('Invalid upload session URL.');
+    assertCurrent();
+    onPhase('transfer');
+    const uploaded = await new Promise((resolve, reject) => {
+      request = new XMLHttpRequest();
+      request.open('PUT', session.sessionUrl);
+      request.timeout = 180_000;
+      request.setRequestHeader('Content-Type', mimeType);
+      request.upload.onprogress = (event) => { if (event.lengthComputable && isCurrent()) onProgress(Math.round((event.loaded / event.total) * 100)); };
+      request.onerror = () => reject(new Error('Could not upload the file to Google Drive.'));
+      request.onabort = () => reject(new Error('Upload was cancelled.'));
+      request.ontimeout = () => reject(new Error('The upload timed out.'));
+      request.onload = () => {
+        if (request.status < 200 || request.status >= 300) { reject(new Error('Google Drive rejected the file upload.')); return; }
+        try {
+          const data = JSON.parse(request.responseText || '{}');
+          if (!data.id) throw new Error('Google Drive did not return a file identifier.');
+          onProgress(100);
+          resolve(data);
+        } catch (error) { reject(error); }
+      };
+      assertCurrent();
+      request.send(file);
+    });
+    assertCurrent();
+    onPhase('verify');
+    const verified = await postAuthenticatedJson('/api/google-drive-complete', user, { uploadId: session.uploadId, fileId: uploaded.id }, controller.signal);
+    if (!verified || verified.fileId !== uploaded.id || verified.mimeType !== mimeType || Number(verified.size) !== file.size || typeof verified.fileName !== 'string') {
+      throw new Error('The server did not confirm this file.');
+    }
+    assertCurrent();
+    return verified;
+  } finally { setCancel(null); }
+}
+
 function App() {
-  const testMode = import.meta.env.VITE_TEST_MODE === 'true';
   const [mode, setMode] = useState(() => localStorage.getItem('tester-ai-language-mode') || 'auto');
   const language = mode === 'auto' ? deviceLanguage() : mode;
   const t = useMemo(() => copy[language], [language]);
   const [screen, setScreen] = useState(() => new URLSearchParams(window.location.search).get('admin') === '1' ? 'admin-login' : 'splash');
   const [authUser, setAuthUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [adminAccessGranted, setAdminAccessGranted] = useState(false);
+  const firstAuthEvent = useRef(true);
+  const authEventRevision = useRef(0);
+  const currentAuthUid = useRef(null);
+  const uploadCancelRef = useRef(null);
+  const uploadOperationRef = useRef(0);
   const [userStats, setUserStats] = useState(null);
-  const [question, setQuestion] = useState(3);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [question, setQuestion] = useState(10);
   const [difficulty, setDifficulty] = useState('medium');
-  const [documentFile, setDocumentFile] = useState(null);
-  const [documentType, setDocumentType] = useState('pdf');
-  const [documentText, setDocumentText] = useState('');
-  const [examData, setExamData] = useState(null);
-  const [processing, setProcessing] = useState('');
-  const [processingError, setProcessingError] = useState('');
+  const [providerChoice, setProviderChoice] = useState('gemini');
+  const [openRouterModel, setOpenRouterModel] = useState('GPT-4.1');
+  const [savedExams, setSavedExams] = useState([]);
+  const [examsLoading, setExamsLoading] = useState(false);
+  const [examsError, setExamsError] = useState('');
+  const [activeExam, setActiveExam] = useState(null);
+  const [activeQuestions, setActiveQuestions] = useState([]);
+  const [answers, setAnswers] = useState({});
+  const [examResult, setExamResult] = useState(null);
+  const [examAttempts, setExamAttempts] = useState([]);
+  const [examBusy, setExamBusy] = useState(false);
+  const [examError, setExamError] = useState('');
+  const [examNotice, setExamNotice] = useState('');
+  const examStartedAt = useRef(null);
 
   useEffect(() => {
-    if (!authUser?.uid) return;
-    getUserStatistics(authUser.uid).then(setUserStats).catch(() => setUserStats(null));
-  }, [authUser]);
+    const uid = authUser?.uid;
+    if (!uid) { setUserStats(null); return undefined; }
+    let active = true;
+    setUserStats(null);
+    getUserStatistics(uid).then((stats) => { if (active) setUserStats(stats); }).catch(() => { if (active) setUserStats(null); });
+    return () => { active = false; };
+  }, [authUser?.uid]);
 
   useEffect(() => {
-    if (testMode) {
-      setScreen('dashboard');
-      return () => {};
-    }
+    const uid = authUser?.uid;
+    if (!uid || screen !== 'exams') return undefined;
+    let active = true;
+    setExamsLoading(true);
+    setExamsError('');
+    listUserExams(uid)
+      .then(items => { if (active) setSavedExams(items); })
+      .catch(() => { if (active) setExamsError(language === 'ar' ? 'تعذر تحميل اختباراتك المحفوظة. تحقق من اتصال Firebase ثم أعد المحاولة.' : 'Could not load your saved tests. Check Firebase and retry.'); })
+      .finally(() => { if (active) setExamsLoading(false); });
+    return () => { active = false; };
+  }, [authUser?.uid, screen, language]);
+
+  useEffect(() => {
     const unsubscribe = subscribeToAuth((user) => {
-      setAuthUser(user);
-      // Only restore an already-authenticated session from the initial splash.
-      // Login and signup screens must let their explicit flow finish first so
-      // an unverified account cannot race past login()'s email check.
-      if (user && screen === 'splash') setScreen('dashboard');
+      const revision = ++authEventRevision.current;
+      void (async () => {
+      const verifiedUser = user?.emailVerified ? user : null;
+      let verifiedAdmin = false;
+      if (verifiedUser) {
+        try { verifiedAdmin = await isAdminUser(verifiedUser); } catch { verifiedAdmin = false; }
+      }
+      if (revision !== authEventRevision.current) return;
+      const nextUid = verifiedUser?.uid || null;
+      if (currentAuthUid.current !== nextUid) {
+        const hadPreviousUser = currentAuthUid.current !== null;
+        uploadOperationRef.current += 1;
+        uploadCancelRef.current?.();
+        uploadCancelRef.current = null;
+        currentAuthUid.current = nextUid;
+        setAdminAccessGranted(false);
+        setUserStats(null);
+        setSavedExams([]);
+        setActiveExam(null);
+        setActiveQuestions([]);
+        setAnswers({});
+        setExamResult(null);
+        setExamAttempts([]);
+        setSelectedFile(null);
+        setUploadBusy(false);
+        setUploadedFile(null);
+        setUploadProgress(0);
+        setUploadPhase('');
+        setUploadError('');
+        if (hadPreviousUser) {
+          setAdminAccessGranted(Boolean(verifiedAdmin));
+          setScreen(verifiedUser ? (verifiedAdmin ? 'admin-dashboard' : 'dashboard') : (currentScreen => currentScreen === 'admin-login' ? 'admin-login' : 'login'));
+        }
+      }
+      setAuthUser(verifiedUser);
+      // Only the initial persisted session may choose the startup screen. Later auth
+      // events (including an admin sign-in) must not override the screen selected by
+      // the explicit sign-in flow.
+      if (firstAuthEvent.current) {
+        firstAuthEvent.current = false;
+        setAuthReady(true);
+        if (verifiedUser) {
+          setAdminAccessGranted(Boolean(verifiedAdmin));
+          setScreen(verifiedAdmin ? 'admin-dashboard' : 'dashboard');
+        }
+        else {
+          setScreen(currentScreen => currentScreen === 'admin-login' ? 'admin-login' : 'login');
+          if (user) void logout();
+        }
+      }
+      })();
     });
     return unsubscribe;
-  }, [testMode]);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('tester-ai-language-mode', mode);
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    const timer = setTimeout(() => { if (!authUser && !testMode) setScreen('login'); }, 1400);
+    const timer = setTimeout(() => { if (authReady && !authUser) setScreen(currentScreen => currentScreen === 'splash' ? 'login' : currentScreen); }, 1400);
     return () => clearTimeout(timer);
-  }, [mode, language, authUser, testMode]);
+  }, [mode, language, authUser, authReady]);
 
-  const nav = (next) => setScreen(next);
+  const handleUpload = async () => {
+    if (!selectedFile || uploadBusy) return;
+    const user = auth.currentUser;
+    if (!user?.emailVerified || user.uid !== authUser?.uid) {
+      setUploadError(language === 'ar' ? 'انتهت جلسة الدخول. سجّل الدخول مجددًا.' : 'Your session has expired. Sign in again.');
+      return;
+    }
+    const extension = selectedFile.name.split('.').pop()?.toLowerCase();
+    if (!DRIVE_MIME_TYPES[extension] || selectedFile.size < 1 || selectedFile.size > 25 * 1024 * 1024) {
+      setUploadError(language === 'ar' ? 'اختر PDF أو Word أو PowerPoint بحجم لا يتجاوز 25 ميغابايت.' : 'Choose a PDF, Word, or PowerPoint file up to 25 MB.');
+      return;
+    }
+    setUploadBusy(true);
+    setUploadError('');
+    setUploadedFile(null);
+    setUploadProgress(0);
+    setUploadPhase('session');
+    const operation = ++uploadOperationRef.current;
+    const isCurrent = () => operation === uploadOperationRef.current
+      && auth.currentUser?.uid === user.uid
+      && currentAuthUid.current === user.uid;
+    const setCancel = (cancel) => {
+      if (operation === uploadOperationRef.current) uploadCancelRef.current = cancel;
+    };
+    try {
+      const result = await uploadDocumentToDrive(selectedFile, user, {
+        onProgress: (progress) => { if (isCurrent()) setUploadProgress(progress); },
+        onPhase: (phase) => { if (isCurrent()) setUploadPhase(phase); },
+        isCurrent,
+        setCancel,
+      });
+      if (!isCurrent()) return;
+      setUploadedFile(result);
+      setUploadProgress(100);
+    } catch (error) {
+      if (!isCurrent()) return;
+      setUploadError(language === 'ar' ? 'تعذّر رفع الملف والتحقق منه. تحقق من إعداد Drive والاتصال ثم حاول مجددًا.' : error instanceof Error ? error.message : 'Upload failed.');
+    } finally {
+      if (isCurrent()) {
+        uploadCancelRef.current = null;
+        setUploadBusy(false);
+      }
+    }
+  };
+
+  const cancelUpload = () => {
+    uploadOperationRef.current += 1;
+    uploadCancelRef.current?.();
+    uploadCancelRef.current = null;
+    setUploadBusy(false);
+    setUploadPhase('');
+    setUploadError(language === 'ar' ? 'تم إلغاء الرفع.' : 'Upload cancelled.');
+  };
+
+  const handleGenerateExam = async () => {
+    const user = auth.currentUser;
+    if (!user?.emailVerified || user.uid !== authUser?.uid) {
+      setExamError(language === 'ar' ? 'سجّل الدخول ببريد مؤكد قبل إنشاء الاختبار.' : 'Sign in with a verified email before generating a test.');
+      return;
+    }
+    if (!selectedFile || !uploadedFile?.fileId) {
+      setExamError(language === 'ar' ? 'ارفع الملف إلى Drive أولاً.' : 'Upload the file to Drive first.');
+      return;
+    }
+    setExamBusy(true); setExamError(''); setExamNotice(''); setExamResult(null);
+    try {
+      const extracted = await extractDocumentText(selectedFile);
+      const extension = selectedFile.name.split('.').pop()?.toLowerCase();
+      const generated = await generateExam(user, {
+        sourceText: extracted.text,
+        title: uploadedFile.fileName,
+        sourceFileType: extension,
+        sourceFileSize: selectedFile.size,
+        fileId: uploadedFile.fileId,
+        questionCount: question,
+        difficulty,
+        provider: providerChoice,
+        model: providerChoice === 'openrouter' ? openRouterModel : undefined,
+      });
+      const questions = Array.isArray(generated.questions) ? generated.questions : [];
+      if (!generated.examId || questions.length !== question) throw new Error(language === 'ar' ? 'استجابة إنشاء الاختبار غير مكتملة.' : 'The generation response was incomplete.');
+      const exam = { examId: generated.examId, title: uploadedFile.fileName, sourceFileName: uploadedFile.fileName, difficulty, totalQuestions: questions.length, status: 'ready' };
+      setActiveExam(exam); setActiveQuestions(questions); setAnswers({}); setExamAttempts([]); setExamResult(null); examStartedAt.current = Date.now();
+      setExamNotice(extracted.truncated ? (language === 'ar' ? 'تم تحليل جزء من الملف ضمن حد النص الآمن؛ الأسئلة مبنية على النص المستخرج.' : 'The source was safely limited; questions use the extracted text excerpt.') : '');
+      setSavedExams(current => [exam, ...current.filter(item => item.examId !== exam.examId)]);
+      setScreen('exam');
+    } catch (cause) {
+      setExamError(cause instanceof Error ? cause.message : (language === 'ar' ? 'تعذر إنشاء الاختبار.' : 'Could not generate the test.'));
+    } finally { setExamBusy(false); }
+  };
+
+  const openSavedExam = async (exam) => {
+    if (!authUser?.uid) return;
+    setExamBusy(true); setExamError(''); setExamResult(null);
+    try {
+      const [questions, attempts] = await Promise.all([
+        getExamQuestions(authUser.uid, exam.examId),
+        listExamAttempts(authUser.uid, exam.examId),
+      ]);
+      if (!questions.length) throw new Error(language === 'ar' ? 'لا توجد أسئلة لهذا الاختبار.' : 'This test has no questions.');
+      setActiveExam(exam); setActiveQuestions(questions); setExamAttempts(attempts); setAnswers({});
+      examStartedAt.current = Date.now();
+      setScreen('exam');
+    } catch (cause) {
+      setExamError(cause instanceof Error ? cause.message : (language === 'ar' ? 'تعذر فتح الاختبار.' : 'Could not open the test.'));
+    } finally { setExamBusy(false); }
+  };
+
+  const chooseAnswer = (questionId, optionIndex, multiple) => {
+    setAnswers(current => {
+      const selected = current[questionId] || [];
+      const next = multiple
+        ? (selected.includes(optionIndex) ? selected.filter(index => index !== optionIndex) : [...selected, optionIndex].sort((a, b) => a - b))
+        : [optionIndex];
+      return { ...current, [questionId]: next };
+    });
+  };
+
+  const submitCurrentExam = async () => {
+    if (!activeExam || !activeQuestions.length || !authUser) return;
+    const unanswered = activeQuestions.find(question => !(answers[question.questionId] || []).length);
+    if (unanswered) {
+      setExamError(language === 'ar' ? 'أجب عن كل الأسئلة قبل التصحيح.' : 'Answer every question before submitting.');
+      return;
+    }
+    setExamBusy(true); setExamError('');
+    try {
+      const durationSeconds = Math.max(0, Math.floor((Date.now() - (examStartedAt.current || Date.now())) / 1000));
+      const result = await submitExam(authUser, activeExam.examId, answers, durationSeconds);
+      setExamResult(result); setExamAttempts(current => [result, ...current]); setScreen('result');
+      const freshList = await listUserExams(authUser.uid);
+      setSavedExams(freshList);
+    } catch (cause) {
+      setExamError(cause instanceof Error ? cause.message : (language === 'ar' ? 'تعذر تصحيح الاختبار.' : 'Could not submit the test.'));
+    } finally { setExamBusy(false); }
+  };
+
+  const retryCurrentExam = () => {
+    if (!activeExam || !activeQuestions.length) return;
+    setAnswers({}); setExamResult(null); setExamError(''); examStartedAt.current = Date.now(); setScreen('exam');
+  };
+
+  const nav = (next) => {
+    const protectedScreens = ['dashboard', 'exams', 'profile', 'provider', 'upload', 'config', 'exam', 'result', 'admin-dashboard'];
+    if (protectedScreens.includes(next) && !authUser?.emailVerified) {
+      setScreen(next === 'admin-dashboard' ? 'admin-login' : 'login');
+      return;
+    }
+    if (next !== 'admin-dashboard') setAdminAccessGranted(false);
+    setScreen(next);
+  };
   const icon = { home: '⌂', exams: '▤', profile: '●' };
 
   if (screen === 'splash') return <div className="splash"><div className="splash-content"><div className="brand-logo logo-xl">T</div><span className="splash-kicker">TESTER AI</span><h1>Tester <b>Ai</b></h1><p className="splash-tagline">{t.tagline}</p><p>{t.welcome}</p><div className="splash-loader"><span /></div><small>{language === 'ar' ? 'جارٍ تجهيز تجربتك' : 'Preparing your experience'}</small></div></div>;
 
   const Header = ({ title, back = true }) => <header className="screen-header">{back && <button className="back" onClick={() => nav('dashboard')}>‹</button>}<h2>{title}</h2><span className="header-spacer" /></header>;
-  const BottomNav = () => <nav className="bottom-nav">{[['home', t.home, 'dashboard'], ['exams', t.exams, 'dashboard'], ['profile', t.profile, 'login']].map(([key, label, target]) => <button key={key} onClick={() => nav(target)} className={screen === target ? 'active' : ''}><span>{icon[key]}</span>{label}</button>)}</nav>;
+  const BottomNav = () => <nav className="bottom-nav">{[['home', t.home, 'dashboard'], ['exams', t.exams, 'exams'], ['profile', t.profile, 'profile']].map(([key, label, target]) => <button key={key} onClick={() => nav(target)} className={screen === target ? 'active' : ''}><span>{icon[key]}</span>{label}</button>)}</nav>;
 
-  if (['login', 'signup', 'forgot', 'admin-login'].includes(screen)) return <AuthScreen mode={screen} t={t} language={language} onMode={nav} onSuccess={(user) => { setAuthUser(user); nav(screen === 'admin-login' ? 'admin-dashboard' : 'dashboard'); }} />;
+  if (['login', 'signup', 'forgot', 'admin-login'].includes(screen)) return <AuthScreen mode={screen} t={t} language={language} onMode={nav} onSuccess={(user) => { setAuthUser(user); if (screen === 'admin-login') { setAdminAccessGranted(true); setScreen('admin-dashboard'); } else { setAdminAccessGranted(false); setScreen('dashboard'); } }} />;
 
-  if (screen === 'admin-dashboard') return <AdminDashboard t={t} language={language} onLogout={async () => { await logout(); setAuthUser(null); nav('login'); }} />;
+  if (screen === 'admin-dashboard') {
+    if (!authUser?.emailVerified || !adminAccessGranted) return <AuthScreen mode="admin-login" t={t} language={language} onMode={nav} onSuccess={(user) => { setAuthUser(user); setAdminAccessGranted(true); setScreen('admin-dashboard'); }} />;
+    return <AdminDashboard t={t} language={language} onLogout={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }} />;
+  }
 
-  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="logout-link" onClick={async () => { if (!testMode) await logout(); setAuthUser(null); nav(testMode ? 'dashboard' : 'login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button><button className="logout-link" onClick={refreshApplication}>↻ {t.update}</button></div><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="brand-logo logo-dashboard">T</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value={userStats ? userStats.totalExamsCreated : '—'} label={t.examsCount} /><Stat value={userStats ? `${userStats.averageScore}%` : '—'} label={t.success} /><Stat value={userStats ? userStats.totalExamsCompleted : '—'} label={t.thisMonth} /><Stat value={userStats ? `${Math.round(userStats.totalStudyTimeSeconds / 3600)}h` : '—'} label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="☁" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
+  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="admin-link" onClick={() => nav('admin-login')}>♙ {language === 'ar' ? 'لوحة الإدارة' : 'Admin'}</button><button className="logout-link" onClick={refreshApplication}>↻ {t.update || (language === 'ar' ? 'تحديث التطبيق' : 'Refresh app')}</button><button className="logout-link" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></div><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="brand-logo logo-dashboard">T</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value={userStats ? userStats.totalExamsCreated : '—'} label={t.examsCount} /><Stat value={userStats ? `${userStats.averageScore}%` : '—'} label={t.success} /><Stat value={userStats ? userStats.totalExamsCompleted : '—'} label={t.completed} /><Stat value={userStats ? `${Math.round(userStats.totalStudyTimeSeconds / 3600)}h` : '—'} label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="◇" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
 
-  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><div className="provider-card selected"><span className="provider-icon">G</span><div><b>{t.gemini}</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">✓</span></div><h3 className="subheading">{t.openrouter}</h3>{['Claude 3.7 Sonnet', 'GPT-4.1', 'DeepSeek R1', 'Mistral Large', 'Gemma 4'].map((name) => <div className="provider-row" key={name}><span className="provider-mini">◈</span><b>{name}</b><span className="radio" /></div>)}<div className="safe-note">🛡 {language === 'ar' ? 'يتم توزيع الطلبات تلقائيًا لضمان أفضل أداء للجميع' : 'Requests are distributed automatically for the best performance'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
+  if (screen === 'exams') return <div className="phone-page"><Header title={t.exams} /><section className="exam-library-intro"><span>{language === 'ar' ? 'مكتبتك الشخصية' : 'YOUR LIBRARY'}</span><h1>{language === 'ar' ? 'اختباراتك' : 'My tests'}</h1><p>{language === 'ar' ? 'كل اختبار تنشئه من ملفاتك يُحفظ في حسابك، ويمكنك العودة إليه والمحاولة من جديد.' : 'Tests generated from your files are saved to your account and can be retried later.'}</p></section>{examError && <p className="exam-error" role="alert">{examError}</p>}{examsError && <p className="exam-error" role="alert">{examsError}<button className="link-button" onClick={() => { setScreen('dashboard'); window.setTimeout(() => setScreen('exams'), 0); }}>{language === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button></p>}{examsLoading ? <div className="exam-empty" role="status">{language === 'ar' ? 'جارٍ تحميل اختباراتك…' : 'Loading your tests…'}</div> : savedExams.length ? <div className="exam-library-list">{savedExams.map(exam => <article className="saved-exam-card" key={exam.examId}><div className="saved-exam-mark">▤</div><div className="saved-exam-copy"><b title={exam.title}>{exam.title || (language === 'ar' ? 'اختبار جديد' : 'New test')}</b><small>{exam.totalQuestions || 0} {language === 'ar' ? 'سؤالاً' : 'questions'} · {exam.difficulty || 'medium'} · {exam.status === 'completed' ? (language === 'ar' ? 'مكتمل' : 'Completed') : (language === 'ar' ? 'جاهز' : 'Ready')}</small></div><button className="outline" disabled={examBusy} onClick={() => void openSavedExam(exam)}>{language === 'ar' ? 'فتح' : 'Open'} ←</button></article>)}</div> : <div className="exam-empty"><div className="admin-empty-mark">▤</div><b>{language === 'ar' ? 'لا توجد اختبارات محفوظة بعد' : 'No saved tests yet'}</b><p>{language === 'ar' ? 'ابدأ بملف PDF أو DOCX أو PPTX، وسنحوّل محتواه إلى أسئلة فعلية.' : 'Start with a PDF, DOCX, or PPTX file and turn its content into a real test.'}</p></div>}<button className="primary full" onClick={() => { setExamError(''); setSelectedFile(null); setUploadedFile(null); nav('provider'); }}>{t.start}</button><BottomNav /></div>;
 
-  if (screen === 'upload') return <div className="phone-page"><Header title={t.upload} /><p className="center-muted">{t.uploadSub}</p><div className="upload-box"><div className="upload-icon">↥</div><h2>{t.upload}</h2><p>{t.uploadSub}</p><div className="file-types"><span>PDF</span><span>DOCX</span><span>PPTX</span></div><input className="file-input" type="file" accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const type = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.docx') ? 'word' : file.name.toLowerCase().endsWith('.pptx') ? 'powerpoint' : null; if (!type) { setProcessingError(language === 'ar' ? 'يسمح فقط بملفات PDF وDOCX وPPTX.' : 'Only PDF, DOCX and PPTX files are supported.'); return; } setDocumentFile(file); setDocumentType(type); setProcessingError(''); setProcessing(language === 'ar' ? 'جارٍ استخراج النص...' : 'Extracting document text...'); try { const result = await extractExamDocument(file, type); setDocumentText(result.text); setProcessing(''); nav('config'); } catch (error) { setProcessing(''); setProcessingError(error instanceof Error ? error.message : 'Document extraction failed.'); } }} /></div>{processing && <p className="center-muted">{processing}</p>}{processingError && <p className="auth-error">{processingError}</p>}<button disabled={!documentText || Boolean(processing)} className="primary full bottom-action" onClick={() => nav('config')}>{t.follow} →</button></div>;
+  if (screen === 'profile') return <div className="phone-page"><Header title={t.profile} /><section className="admin-panel profile-card"><div className="admin-avatar">{(authUser?.displayName || authUser?.email || 'U').slice(0, 1).toUpperCase()}</div><h2>{authUser?.displayName || (language === 'ar' ? 'حسابي' : 'My account')}</h2><p>{authUser?.email || ''}</p><span className="secure-label"><i className="secure-dot" />{language === 'ar' ? 'البريد الإلكتروني مؤكد' : 'Email verified'}</span></section><button className="outline full" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>{language === 'ar' ? 'تسجيل الخروج' : 'Sign out'}</button><BottomNav /></div>;
 
-  if (screen === 'config') return <div className="phone-page"><Header title={t.config} /><p className="center-muted">{documentFile?.name || t.configSub}</p><label className="field-label">{t.questions}</label><div className="stepper"><button onClick={() => setQuestion(Math.max(5, question - 5))}>−</button><b>{question}</b><button onClick={() => setQuestion(Math.min(50, question + 5))}>+</button></div><label className="field-label">{t.difficulty}</label><div className="segmented">{[['easy', t.easy], ['medium', t.medium], ['hard', t.hard]].map(([key, label]) => <button className={difficulty === key ? 'selected' : ''} key={key} onClick={() => setDifficulty(key)}>{label}</button>)}</div><label className="field-label">{t.types}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.tf}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.multi}</label><label className="check-row"><input type="checkbox" defaultChecked /> {t.direct}</label><button className="advanced">⚙ &nbsp; {t.advanced}</button>{processingError && <p className="auth-error">{processingError}</p>}<button disabled={!documentText || Boolean(processing)} className="primary full bottom-action" onClick={async () => { setProcessing(language === 'ar' ? 'جارٍ إنشاء الاختبار...' : 'Generating exam...'); setProcessingError(''); try { const result = await generateExamFromDocument({ sourceText: documentText, questionCount: question, difficulty, sourceFileName: documentFile?.name }); setExamData(result); setProcessing(''); nav('exam'); } catch (error) { setProcessing(''); setProcessingError(error instanceof Error ? error.message : 'Exam generation failed.'); } }}>{processing || `${t.generate} ✨`}</button></div>;
+  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><button className={`provider-card ${providerChoice === 'gemini' ? 'selected' : ''}`} onClick={() => setProviderChoice('gemini')}><span className="provider-icon">G</span><div><b>{t.gemini}</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">{providerChoice === 'gemini' ? '✓' : '○'}</span></button><h3 className="subheading">{t.openrouter}</h3>{['Claude 3.7 Sonnet', 'GPT-4.1', 'DeepSeek R1', 'Mistral Large', 'Gemma 3 27B'].map((name) => <button className={`provider-row ${providerChoice === 'openrouter' && openRouterModel === name ? 'selected' : ''}`} key={name} onClick={() => { setProviderChoice('openrouter'); setOpenRouterModel(name); }}><span className="provider-mini">◈</span><b>{name}</b><span className="radio">{providerChoice === 'openrouter' && openRouterModel === name ? '●' : '○'}</span></button>)}<div className="safe-note">🛡 {language === 'ar' ? 'المفاتيح محفوظة على الخادم، ولا تُرسل إلى المتصفح.' : 'Provider keys stay on the server and are never sent to the browser.'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
 
-  if (screen === 'exam') return <ExamScreen t={t} language={language} exam={examData} onFinish={() => nav('result')} />;
+  if (screen === 'upload') return (
+    <div className="phone-page">
+      <Header title={t.upload} />
+      <p className="center-muted">{t.uploadSub}</p>
+      <div className="upload-box">
+        <div className="upload-icon">↥</div><h2>{t.upload}</h2>
+        <p>{language === 'ar' ? 'اختر مستندًا خاصًا بك. يُرفع مباشرة إلى Google Drive بعد التحقق من جلستك.' : 'Choose a document. It uploads directly to Google Drive after your session is verified.'}</p>
+        <div className="file-types"><span>PDF</span><span>DOCX</span><span>PPTX</span></div>
+        <input className="file-input" type="file" accept=".pdf,.docx,.pptx" disabled={uploadBusy} onChange={(event) => { const file = event.target.files?.[0] || null; setSelectedFile(file); setUploadedFile(null); setUploadError(''); setUploadProgress(0); setUploadPhase(''); }} />
+        {selectedFile && <p className="selected-file" title={selectedFile.name}>{selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</p>}
+        {uploadBusy && <div className="upload-progress" role="status"><progress max="100" value={uploadProgress} /><span>{uploadPhase === 'session' ? (language === 'ar' ? 'إنشاء جلسة آمنة…' : 'Preparing secure session…') : uploadPhase === 'verify' ? (language === 'ar' ? 'التحقق من الملف…' : 'Verifying file…') : `${uploadProgress}%`}</span><button className="link-button cancel-upload" onClick={cancelUpload}>{language === 'ar' ? 'إلغاء' : 'Cancel'}</button></div>}
+        {uploadError && <p className="upload-error" role="alert">{uploadError}</p>}
+        {uploadedFile && <p className="upload-success" role="status">{language === 'ar' ? `تم رفع ${uploadedFile.fileName} والتحقق منه في Drive. تابع لاستخراج النص وإنشاء اختبارك.` : `${uploadedFile.fileName} uploaded and verified in Drive. Continue to extract the text and generate your test.`}</p>}
+      </div>
+      <button className="primary full bottom-action" disabled={!selectedFile || uploadBusy} onClick={() => uploadedFile ? nav('config') : void handleUpload()}>{uploadBusy ? (language === 'ar' ? 'جارٍ الرفع…' : 'Uploading…') : uploadedFile ? (language === 'ar' ? 'متابعة إلى إعداد الاختبار' : 'Continue to test settings') : (language === 'ar' ? 'رفع آمن إلى Drive' : 'Upload securely to Drive')}</button>
+    </div>
+  );
 
-  return <div className="phone-page result-page"><div className="confetti">★</div><h1>{t.result}</h1><p>{t.resultSub}</p><div className="score-ring empty-score"><strong>—</strong><small>{language === 'ar' ? 'لا توجد نتيجة بعد' : 'No result yet'}</small></div><div className="result-grid"><Stat value="—" label={t.correct} /><Stat value="—" label={t.wrong} /><Stat value="—" label={t.time} /></div><button className="primary full">{t.download} ↓</button><button className="outline full">◉ &nbsp; {t.review}</button><button className="outline full" onClick={() => nav('dashboard')}>⌂ &nbsp; {t.backHome}</button></div>;
+  if (screen === 'config') return <div className="phone-page"><Header title={t.config} /><p className="center-muted">{t.configSub}</p><div className="config-source"><span>▤</span><div><b>{selectedFile?.name || (language === 'ar' ? 'لم يتم اختيار ملف' : 'No file selected')}</b><small>{providerChoice === 'gemini' ? 'Gemini' : openRouterModel} · {question} {language === 'ar' ? 'سؤال' : 'questions'}</small></div></div><label className="field-label">{t.questions}</label><div className="stepper"><button type="button" onClick={() => setQuestion(Math.max(5, question - 5))}>−</button><b>{question}</b><button type="button" onClick={() => setQuestion(Math.min(50, question + 5))}>+</button></div><label className="field-label">{t.difficulty}</label><div className="segmented">{[['easy', t.easy], ['medium', t.medium], ['hard', t.hard]].map(([key, label]) => <button type="button" className={difficulty === key ? 'selected' : ''} key={key} onClick={() => setDifficulty(key)}>{label}</button>)}</div><p className="muted">{language === 'ar' ? 'سننشئ أسئلة اختيار واحد ومتعدد وصح/خطأ من النص المستخرج. الحد 50 سؤالاً، ولا يُرسل مفتاح الإجابات للمتصفح.' : 'Single-choice, multiple-select, and true/false questions will be generated from the extracted text. Up to 50 questions; answer keys stay server-side.'}</p>{examNotice && <p className="auth-notice">{examNotice}</p>}{examError && <p className="exam-error" role="alert">{examError}</p>}<button className="primary full bottom-action" disabled={examBusy || !uploadedFile} onClick={() => void handleGenerateExam()}>{examBusy ? (language === 'ar' ? 'جارٍ استخراج النص وإنشاء الاختبار…' : 'Extracting text and generating…') : `${t.generate} ✨`}</button></div>;
+
+  if (screen === 'exam') return <div className="phone-page"><Header title={t.running} /><section className="live-exam-heading"><span>{language === 'ar' ? 'اختبارك من ملفك' : 'GENERATED FROM YOUR FILE'}</span><h1>{activeExam?.title || selectedFile?.name}</h1><p>{activeQuestions.length} {language === 'ar' ? 'سؤالاً · الإجابات تُصحح على الخادم' : 'questions · answers are graded on the server'}</p></section>{examError && <p className="exam-error" role="alert">{examError}</p>}{examNotice && <p className="auth-notice">{examNotice}</p>}{examAttempts.length > 0 && <p className="muted">{language === 'ar' ? `المحاولات السابقة: ${examAttempts.length}` : `Previous attempts: ${examAttempts.length}`}</p>}<div className="exam-question-list">{activeQuestions.map((item, index) => { const selected = answers[item.questionId] || []; const multi = item.type === 'multiple'; return <fieldset className="exam-question" key={item.questionId}><legend>{index + 1}. {item.text}<small>{item.type === 'true-false' ? (language === 'ar' ? 'صح أو خطأ' : 'True or false') : multi ? (language === 'ar' ? 'اختر كل الإجابات الصحيحة' : 'Select all that apply') : (language === 'ar' ? 'اختيار واحد' : 'Single choice')}</small></legend><div className="exam-option-list">{(item.options || []).map((option, optionIndex) => <button type="button" key={`${item.questionId}-${optionIndex}`} className={`exam-option ${selected.includes(optionIndex) ? 'selected' : ''}`} onClick={() => chooseAnswer(item.questionId, optionIndex, multi)}><span>{selected.includes(optionIndex) ? '✓' : (multi ? '□' : '○')}</span>{option}</button>)}</div></fieldset>; })}</div><button className="primary full" disabled={examBusy || !activeQuestions.length} onClick={() => void submitCurrentExam()}>{examBusy ? (language === 'ar' ? 'جارٍ التصحيح…' : 'Submitting…') : (language === 'ar' ? 'تقديم الاختبار وتصحيحه' : 'Submit and grade')} ✓</button><button className="outline full" onClick={() => nav('exams')}>{language === 'ar' ? 'العودة إلى اختباراتي' : 'Back to my tests'}</button></div>;
+
+  if (screen === 'result') return <div className="phone-page result-page"><Header title={t.result} /><div className="score-ring"><strong>{examResult?.percentage ?? 0}%</strong><small>{language === 'ar' ? 'نتيجتك' : 'Your score'}</small></div><h1>{activeExam?.title}</h1><p>{language === 'ar' ? `أجبت إجابة صحيحة عن ${examResult?.correctAnswers ?? 0} من ${examResult?.totalQuestions ?? activeQuestions.length} سؤالاً.` : `${examResult?.correctAnswers ?? 0} of ${examResult?.totalQuestions ?? activeQuestions.length} correct.`}</p><div className="result-grid"><Stat value={examResult?.correctAnswers ?? 0} label={t.correct} /><Stat value={examResult?.incorrectAnswers ?? 0} label={t.wrong} /><Stat value={`${examResult?.durationSeconds ?? 0}s`} label={t.time} /></div><div className="exam-review-list">{activeQuestions.map((item, index) => { const review = examResult?.review?.[item.questionId]; const correct = Array.isArray(review?.correct) ? review.correct : []; const selected = Array.isArray(review?.selected) ? review.selected : []; return <article className="exam-review-question" key={item.questionId}><b>{index + 1}. {item.text}</b><div className="exam-option-list">{(item.options || []).map((option, optionIndex) => <div key={optionIndex} className={`exam-option review-option ${correct.includes(optionIndex) ? 'correct' : selected.includes(optionIndex) ? 'incorrect' : ''}`}>{correct.includes(optionIndex) ? '✓ ' : selected.includes(optionIndex) ? '× ' : ''}{option}</div>)}</div><small>{review?.isCorrect ? (language === 'ar' ? 'إجابة صحيحة' : 'Correct') : (language === 'ar' ? 'راجع الإجابة الصحيحة أعلاه' : 'Review the correct answer above')}</small></article>; })}</div><button className="primary full" onClick={retryCurrentExam}>{language === 'ar' ? 'محاولة الاختبار مرة أخرى' : 'Try again'}</button><button className="outline full" onClick={() => nav('exams')}>{language === 'ar' ? 'العودة إلى اختباراتي' : 'Back to my tests'}</button></div>;
+
+  return <div className="phone-page"><Header title={t.home} /><button className="primary full" onClick={() => nav('dashboard')}>{t.backHome}</button></div>;
 }
 
 function AuthScreen({ mode, t, language, onMode, onSuccess }) {
@@ -107,6 +434,7 @@ function AuthScreen({ mode, t, language, onMode, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [verificationPending, setVerificationPending] = useState(false);
   const isAdmin = mode === 'admin-login';
   const isSignup = mode === 'signup';
   const isForgot = mode === 'forgot';
@@ -117,43 +445,101 @@ function AuthScreen({ mode, t, language, onMode, onSuccess }) {
     try {
       if (isForgot) {
         await resetPassword(email);
-        setError(language === 'ar' ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك.' : 'Password reset link sent to your email.');
+        setNotice(language === 'ar' ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك.' : 'Password reset link sent to your email.');
       } else if (isSignup) {
         await register(email, password, name);
-        setNotice(language === 'ar' ? 'تم إنشاء بيانات المصادقة. افتح رسالة التأكيد في بريدك، ثم ارجع وسجّل الدخول.' : 'Your sign-up was created. Confirm your email, then return and sign in.');
-        onMode('login');
+        setVerificationPending(true);
+        setNotice(language === 'ar' ? 'أُنشئ الحساب وأُرسل طلب رسالة التأكيد. راجع الوارد والرسائل غير المرغوب فيها، ويمكنك إعادة الإرسال من هنا.' : 'The account was created and a verification email was requested. Check your inbox and spam folder; you can resend it here.');
       } else {
         const user = await login(email, password);
         if (isAdmin && !(await isAdminUser(user))) {
           await logout();
-          throw new Error(language === 'ar' ? 'هذا الحساب لا يملك صلاحية دخول لوحة الإدارة.' : 'This account is not authorized to access the admin dashboard.');
+          throw new Error('ADMIN_UNAUTHORIZED');
         }
         onSuccess(user);
       }
     } catch (value) {
-      setError(value instanceof Error && value.message === 'EMAIL_NOT_VERIFIED' ? (language === 'ar' ? 'أكد بريدك الإلكتروني أولًا من الرسالة المرسلة إليك، ثم حاول تسجيل الدخول.' : 'Confirm your email from the message we sent, then try signing in.') : value instanceof Error ? value.message : (language === 'ar' ? 'حدث خطأ. تحقق من البيانات وحاول مرة أخرى.' : 'Something went wrong. Check your details and try again.'));
+      if (value instanceof Error && value.message === 'EMAIL_NOT_VERIFIED') setVerificationPending(true);
+      if (auth.currentUser && !auth.currentUser.emailVerified && auth.currentUser.email?.trim().toLowerCase() === email.trim().toLowerCase()) setVerificationPending(true);
+      setError(authErrorMessage(value, language));
     } finally { setLoading(false); }
+  };
+
+  const resend = async () => {
+    setLoading(true); setError(''); setNotice('');
+    try {
+      await resendVerificationEmail(email, password);
+      setVerificationPending(true);
+      setNotice(language === 'ar' ? 'قبلت Firebase طلب إعادة الإرسال. افحص الوارد والرسائل غير المرغوب فيها، وتأكد أن البريد مكتوب بصورة صحيحة.' : 'Firebase accepted the resend request. Check your inbox and spam folder, and confirm the email address is correct.');
+    } catch (value) { setError(authErrorMessage(value, language)); }
+    finally { setLoading(false); }
+  };
+
+  const checkVerification = async () => {
+    setLoading(true); setError(''); setNotice('');
+    try {
+      const user = await refreshVerifiedLogin(email, password);
+      if (!user) {
+        setVerificationPending(true);
+        setNotice(language === 'ar' ? 'لم يظهر التأكيد بعد. افتح رابط الرسالة أولاً، ثم حاول التحقق مجدداً.' : 'Verification is not visible yet. Open the email link, then check again.');
+        return;
+      }
+      if (isAdmin && !(await isAdminUser(user))) {
+        await logout();
+        throw new Error('ADMIN_UNAUTHORIZED');
+      }
+      onSuccess(user);
+    } catch (value) { setError(authErrorMessage(value, language)); }
+    finally { setLoading(false); }
   };
 
   const title = isAdmin ? (language === 'ar' ? 'دخول لوحة الإدارة' : 'Admin dashboard login') : isSignup ? t.create : isForgot ? t.forgot : t.login;
   const subtitle = isAdmin ? (language === 'ar' ? 'هذه الصفحة مخصصة للمشرفين المصرح لهم فقط.' : 'This area is restricted to authorized administrators.') : isSignup ? (language === 'ar' ? 'أنشئ حسابك وابدأ رحلتك التعليمية.' : 'Create your account and start learning.') : isForgot ? (language === 'ar' ? 'سنرسل رابطًا آمنًا إلى بريدك الإلكتروني.' : 'We will send a secure link to your email.') : t.welcomeSub;
 
-  return <div className="phone-page auth-page"><div className={`auth-banner ${isAdmin ? 'admin-banner' : ''}`}><div className="brand-logo">T</div><h1>{isAdmin ? 'Tester <b>Admin</b>' : <>Tester <b>Ai</b></>}</h1>{!isAdmin && <strong className="auth-tagline">{t.tagline}</strong>}<p>{subtitle}</p></div><h2>{title}</h2>{notice && <p className="auth-notice">{notice}</p>}<p className="muted">{isAdmin ? (language === 'ar' ? 'استخدم حساب Firebase المصرح له' : 'Use an authorized Firebase account') : ''}</p><form onSubmit={submit} className="auth-form">{isSignup && <input required minLength="2" value={name} onChange={(event) => setName(event.target.value)} placeholder={language === 'ar' ? 'الاسم الكامل' : 'Full name'} />}{!isAdmin || isAdmin ? <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'البريد الإلكتروني للمشرف' : 'Admin email') : t.email} /> : null}{!isForgot && <div className="password-field"><input required minLength="6" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'كلمة مرور المشرف' : 'Admin password') : t.password} /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? '◉' : '○'}</button></div>}{error && <p className="auth-error">{error}</p>}<button disabled={loading} className="primary full">{loading ? '…' : isForgot ? (language === 'ar' ? 'إرسال الرابط' : 'Send reset link') : isAdmin ? (language === 'ar' ? 'دخول المشرف' : 'Admin sign in') : isSignup ? t.create : t.enter} <span>→</span></button></form>{!isAdmin && !isForgot && <><div className="or"><span />{t.or}<span /></div><button className="outline full" onClick={async () => { setError(''); try { const user = await loginWithGoogle(); onSuccess(user); } catch (value) { setError(value instanceof Error ? value.message : 'Google sign-in failed'); } }}>◉ &nbsp; {t.google}</button></>}{!isAdmin && <button className="link-button" onClick={() => onMode(isForgot ? 'login' : isSignup ? 'login' : 'signup')}>{isForgot ? t.login : isSignup ? t.login : t.create}</button>}{!isAdmin && !isSignup && <button className="link-button" onClick={() => onMode('forgot')}>{t.forgot}</button>}{isAdmin && <button className="link-button" onClick={() => { window.history.replaceState({}, '', window.location.pathname); onMode('login'); }}>{language === 'ar' ? 'العودة لتسجيل المستخدم' : 'Back to user login'}</button>}</div>;
+  return <div className="phone-page auth-page"><div className={`auth-banner ${isAdmin ? 'admin-banner' : ''}`}><div className="brand-logo">T</div><h1>{isAdmin ? 'Tester <b>Admin</b>' : <>Tester <b>Ai</b></>}</h1>{!isAdmin && <strong className="auth-tagline">{t.tagline}</strong>}<p>{subtitle}</p></div><h2>{title}</h2>{notice && <p className="auth-notice" role="status">{notice}</p>}<p className="muted">{isAdmin ? (language === 'ar' ? 'استخدم حساب Firebase المصرح له' : 'Use an authorized Firebase account') : ''}</p><form onSubmit={submit} className="auth-form">{isSignup && <input required minLength="2" maxLength="100" value={name} onChange={(event) => setName(event.target.value)} placeholder={language === 'ar' ? 'الاسم الكامل' : 'Full name'} />}{<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'البريد الإلكتروني للمشرف' : 'Admin email') : t.email} autoComplete="email" />}{!isForgot && <div className="password-field"><input required minLength="6" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'كلمة مرور المشرف' : 'Admin password') : t.password} autoComplete={isSignup ? 'new-password' : 'current-password'} /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? '◉' : '○'}</button></div>}{error && <p className="auth-error" role="alert">{error}</p>}<button disabled={loading} className="primary full">{loading ? '…' : isForgot ? (language === 'ar' ? 'إرسال الرابط' : 'Send reset link') : isAdmin ? (language === 'ar' ? 'دخول المشرف' : 'Admin sign in') : isSignup ? t.create : t.enter} <span>→</span></button></form>{verificationPending && <section className="verification-actions" aria-label={language === 'ar' ? 'إجراءات تأكيد البريد' : 'Email verification actions'}><p>{language === 'ar' ? 'الحساب غير المؤكد لا يستطيع استخدام التطبيق. بعد فتح رابط البريد، اضغط التحقق للمتابعة.' : 'Unverified accounts cannot use the app. Open the email link, then check your verification status here.'}</p><button className="outline full" disabled={loading || !email || !password} onClick={resend}>{loading ? '…' : language === 'ar' ? 'إعادة إرسال رسالة التأكيد' : 'Resend verification email'}</button><button className="primary full" disabled={loading || !email || !password} onClick={checkVerification}>{language === 'ar' ? 'تحققت من بريدي — متابعة' : 'I verified my email — continue'}</button></section>}{!isAdmin && !isForgot && <><div className="or"><span />{t.or}<span /></div><button className="outline full" onClick={async () => { setError(''); try { const user = await loginWithGoogle(); onSuccess(user); } catch (value) { if (value instanceof Error && value.message === 'EMAIL_NOT_VERIFIED') setVerificationPending(true); setError(authErrorMessage(value, language)); } }}>◉ &nbsp; {t.google}</button></>}{!isAdmin && <button className="link-button" onClick={() => onMode(isForgot ? 'login' : isSignup ? 'login' : 'signup')}>{isForgot ? t.login : isSignup ? t.login : t.create}</button>}{!isAdmin && !isForgot && <button className="link-button" onClick={() => onMode('forgot')}>{t.forgot}</button>}{!isAdmin && <button className="admin-entry" onClick={() => onMode('admin-login')}>{language === 'ar' ? 'دخول لوحة الإدارة' : 'Admin dashboard login'}</button>}{isAdmin && <button className="link-button" onClick={() => onMode('login')}>{language === 'ar' ? 'العودة لتسجيل المستخدم' : 'Back to user login'}</button>}</div>;
 }
 
-function AdminDashboard({ t, language, onLogout }) { return <div className="phone-page admin-page"><header className="screen-header"><span className="admin-shield">♙</span><h2>{language === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'}</h2><button className="logout-link" onClick={onLogout}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></header><div className="admin-hero"><span>SECURE ADMIN</span><h1>{language === 'ar' ? 'مرحبًا بك في مركز التحكم' : 'Welcome to the control center'}</h1><p>{language === 'ar' ? 'هذه المساحة متاحة للحسابات المصرح لها فقط.' : 'This area is available only to authorized accounts.'}</p></div><div className="stat-grid"><Stat value="—" label={language === 'ar' ? 'المستخدمون' : 'Users'} /><Stat value="—" label={language === 'ar' ? 'الاختبارات' : 'Exams'} /><Stat value="—" label={language === 'ar' ? 'طلبات الخدمة' : 'Service requests'} /><Stat value="—" label={language === 'ar' ? 'حالة النظام' : 'System health'} /></div><h2 className="section-title">{language === 'ar' ? 'إدارة المنصة' : 'Platform management'}</h2><div className="admin-actions"><button>{t.api}<small>{language === 'ar' ? 'النماذج والمزودون' : 'Models and providers'}</small></button><button>{language === 'ar' ? 'المستخدمون' : 'Users'}<small>{language === 'ar' ? 'الحسابات والصلاحيات' : 'Accounts and roles'}</small></button><button>{language === 'ar' ? 'السجلات الأمنية' : 'Security logs'}<small>{language === 'ar' ? 'مراجعة النشاط' : 'Review activity'}</small></button></div></div>; }
-
-function ExamScreen({ t, language, exam, onFinish }) {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState({});
-  if (!exam?.questions?.length) return <div className="phone-page"><HeaderFallback title={t.running} /><p className="auth-error">{language === 'ar' ? 'لا توجد أسئلة صالحة لعرضها.' : 'No valid questions are available.'}</p></div>;
-  const current = exam.questions[index];
-  const selected = answers[index] || [];
-  const choose = (optionIndex) => setAnswers((previous) => ({ ...previous, [index]: current.type === 'multiple' ? (selected.includes(optionIndex) ? selected.filter((value) => value !== optionIndex) : [...selected, optionIndex]) : [optionIndex] }));
-  return <div className="phone-page"><HeaderFallback title={t.running} /><div className="exam-progress"><span style={{ width: `${((index + 1) / exam.questions.length) * 100}%` }} /></div><p className="question-count">{t.question} {index + 1} {language === 'ar' ? 'من' : 'of'} {exam.questions.length}</p><div className="question-card"><h2>{current.text}</h2>{current.options.map((answer, optionIndex) => <button className={`exam-answer ${selected.includes(optionIndex) ? 'selected' : ''}`} onClick={() => choose(optionIndex)} key={`${index}-${optionIndex}`}><span>{selected.includes(optionIndex) ? '✓' : '○'}</span>{answer}</button>)}{current.source && <small className="center-muted">{current.source}</small>}</div><div className="exam-actions">{index > 0 && <button className="outline" onClick={() => setIndex(index - 1)}>← {t.previous}</button>}<button className="primary" disabled={!selected.length} onClick={() => index + 1 === exam.questions.length ? onFinish() : setIndex(index + 1)}>{index + 1 === exam.questions.length ? (language === 'ar' ? 'إنهاء' : 'Finish') : `${t.next} →`}</button></div></div>;
+function AdminDashboard({ t, language, onLogout }) {
+  const ar = language === 'ar';
+  const navItems = ar
+    ? [['▦', 'نظرة عامة', true], ['♙', 'المستخدمون', false], ['◇', 'مزودات الذكاء الاصطناعي', false], ['⌁', 'الأمان والسجلات', false]]
+    : [['▦', 'Overview', true], ['♙', 'Users', false], ['◇', 'AI providers', false], ['⌁', 'Security & logs', false]];
+  const stats = ar
+    ? [['إجمالي المستخدمين', '—', 'لا توجد خدمة إحصاءات موصولة'], ['الاختبارات المنشأة', '—', 'لا توجد خدمة إحصاءات موصولة'], ['مزودات الذكاء الاصطناعي', '—', 'الخادم غير مهيأ بعد'], ['حالة العمليات', '—', 'بانتظار ربط الخدمات']]
+    : [['Total users', '—', 'Analytics API not connected'], ['Tests generated', '—', 'Analytics API not connected'], ['AI providers', '—', 'Server not configured'], ['Service health', '—', 'Awaiting service setup']];
+  const actions = ar
+    ? [['♙', 'حسابات المستخدمين', 'ربط واجهة إدارة آمنة قبل عرض بيانات الحسابات.'], ['◇', 'مفاتيح ومزودات الذكاء', 'تُدار مفاتيح المزود من متغيرات Vercel السرية فقط.'], ['⌁', 'السجل الأمني', 'تُعرض الأحداث بعد تهيئة تسجيل الخادم ومراقبته.']]
+    : [['♙', 'User accounts', 'Connect a protected admin service before showing accounts.'], ['◇', 'AI keys & providers', 'Provider secrets belong in Vercel environment variables only.'], ['⌁', 'Security log', 'Events appear after server-side monitoring is configured.']];
+  return <div className="admin-layout">
+    <aside className="admin-sidebar">
+      <div className="admin-brand"><div className="brand-logo">T</div><div><strong>Tester AI</strong><small>{ar ? 'مساحة الإدارة' : 'Admin workspace'}</small></div></div>
+      <p className="admin-side-label">{ar ? 'مساحة العمل' : 'WORKSPACE'}</p>
+      <nav className="admin-nav" aria-label={ar ? 'قائمة الإدارة' : 'Admin navigation'}>
+        {navItems.map(([symbol, label, active]) => <button key={label} className={`admin-nav-item ${active ? 'current' : ''}`} disabled={!active} aria-current={active ? 'page' : undefined}><span className="nav-symbol">{symbol}</span>{label}</button>)}
+      </nav>
+      <div className="admin-side-foot"><span className="secure-label"><i className="secure-dot" />{ar ? 'جلسة مشرف مؤكدة' : 'Verified admin session'}</span><small>{ar ? 'يتم فرض الصلاحيات من Firebase Rules.' : 'Access is enforced by Firebase Rules.'}</small></div>
+    </aside>
+    <main className="admin-main">
+      <header className="admin-topbar"><div><p className="admin-breadcrumb">Tester AI / {ar ? 'الإدارة' : 'Administration'}</p><h1>{ar ? 'نظرة عامة' : 'Overview'}</h1></div><div className="admin-top-actions"><div className="admin-avatar" aria-label={ar ? 'مشرف' : 'Administrator'}>A</div><button className="admin-logout" onClick={onLogout}>↪ {ar ? 'تسجيل الخروج' : 'Sign out'}</button></div></header>
+      <div className="admin-content">
+        <section className="admin-hero"><div><span>TESTER AI · ADMIN</span><h2>{ar ? 'مركز التحكم' : 'Control center'}</h2><p>{ar ? 'نظرة واضحة على حالة المنصة. لا تُعرض بيانات وهمية عند عدم توصيل الخدمات.' : 'A clear view of platform status. No placeholder metrics are presented as live data.'}</p></div><div className="admin-session-tag">✓ {ar ? 'تم التحقق من الجلسة' : 'Session verified'}</div></section>
+        <section className="admin-stats" aria-label={ar ? 'ملخص المنصة' : 'Platform summary'}>{stats.map(([label, value, note]) => <article className="admin-stat" key={label}><span className="admin-stat-label">{label}</span><strong>{value}</strong><small>{note}</small></article>)}</section>
+        <h2 className="admin-section-title">{ar ? 'حالة الخدمات' : 'Service status'}</h2>
+        <div className="admin-overview-grid">
+          <section className="admin-panel"><div className="admin-panel-head"><h3>{ar ? 'التجهيزات الأساسية' : 'Core configuration'}</h3><small>{ar ? 'قائمة متطلبات النشر الحي' : 'Live deployment requirements'}</small></div>
+            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">✓</i>{ar ? 'تأكيد البريد' : 'Email verification'}</span><span className="admin-status-value">{ar ? 'مفروض' : 'Enforced'}</span></div>
+            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">◇</i>Gemini / OpenRouter</span><span className="admin-status-value">{ar ? 'مفاتيح Vercel والاختبار الحي مطلوبان' : 'Vercel keys and live test required'}</span></div>
+            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">↥</i>Google Drive</span><span className="admin-status-value">{ar ? 'إعداد الحساب والمجلد واختبار الرفع مطلوب' : 'Service account, folder, and upload test required'}</span></div>
+          </section>
+          <section className="admin-panel"><div className="admin-panel-head"><h3>{ar ? 'آخر النشاطات الأمنية' : 'Recent security activity'}</h3><small>{ar ? 'سجل الأحداث غير موصول' : 'Audit API not connected'}</small></div><div className="admin-empty"><div className="admin-empty-mark">⌁</div><b>{ar ? 'لا توجد بيانات أحداث لعرضها' : 'No event data to display'}</b><p>{ar ? 'لن نخترع سجلات. اربط واجهة الخادم والسجل الأمني لعرض الأحداث.' : 'No fabricated logs. Connect the backend audit service to show events.'}</p></div></section>
+        </div>
+        <h2 className="admin-section-title">{ar ? 'إدارة المنصة' : 'Platform management'}</h2>
+        <section className="admin-actions">{actions.map(([symbol, title, note]) => <article className="admin-action-card" key={title}><span className="admin-action-icon">{symbol}</span><div><b>{title}</b><small>{note}</small><span className="coming-soon">{ar ? 'غير موصول بعد' : 'Not connected'}</span></div></article>)}</section>
+      </div>
+    </main>
+  </div>;
 }
 
-function HeaderFallback({ title }) { return <header className="screen-header"><h2>{title}</h2><span className="header-spacer" /></header>; }
 function Stat({ value, label }) { return <div className="stat"><strong>{value}</strong><span>{label}</span></div>; }
 function Quick({ icon, label }) { return <button className="quick"><b>{icon}</b><span>{label}</span></button>; }
 export default App;

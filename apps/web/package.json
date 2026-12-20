@@ -9,11 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@sentry/react": "^11.28.0",
     "@vitejs/plugin-react": "^4.3.4",
     "firebase": "^13.5.1",
-    "jszip": "^3.10.2",
-    "mammoth": "^1.13.1",
-    "pdfjs-dist": "^6.5.438",
+    "jszip": "3.10.2",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",

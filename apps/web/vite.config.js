@@ -6,6 +6,17 @@ export default defineConfig({
   // VITE_BASE_PATH can override this for any other deployment target.
   base: process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS === 'true' && !process.env.VERCEL ? '/tester-ai/' : '/'),
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@sentry/')) return 'sentry';
+          if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) return 'firebase';
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-vendor';
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     host: true,

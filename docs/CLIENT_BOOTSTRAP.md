@@ -7,4 +7,4 @@ After Firebase Authentication emits a real signed-in user, `src/auth-bootstrap.j
 
 Existing protected profile fields are never overwritten. Statistics cannot be updated by the client after creation.
 
-The browser must not create admin models, API-key metadata, system settings, audit logs, answer keys, trusted scores, or other server-controlled documents. Those collections remain empty until a trusted backend or an authorized administrator creates them. This boundary prevents any signed-in user from manufacturing administrative data.
+The browser must not create admin models, API-key metadata, system settings, audit logs, answer keys, trusted scores, or other server-controlled documents. Vercel Functions create answer keys and trusted attempt scores; administrative configuration and audit events remain unavailable until a separately authorized admin service is implemented. This boundary prevents a signed-in user from manufacturing privileged data.
