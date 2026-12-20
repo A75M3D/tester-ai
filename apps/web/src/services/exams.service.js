@@ -9,10 +9,15 @@ async function authenticatedPost(path, user, payload) {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(40_000),
+    signal: AbortSignal.timeout(70_000),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'تعذر إكمال الطلب.');
+  if (!response.ok) {
+    const error = new Error(typeof result.error === 'string' ? result.error : 'تعذر إكمال الطلب.');
+    error.code = typeof result.code === 'string' ? result.code : 'UNKNOWN_ERROR';
+    error.requestId = typeof result.requestId === 'string' ? result.requestId : '';
+    throw error;
+  }
   return result;
 }
 

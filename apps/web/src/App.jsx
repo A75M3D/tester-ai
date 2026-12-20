@@ -357,7 +357,29 @@ function App() {
       setSavedExams(current => [exam, ...current.filter(item => item.examId !== exam.examId)]);
       setScreen('exam');
     } catch (cause) {
-      setExamError(cause instanceof Error ? cause.message : (language === 'ar' ? 'تعذر إنشاء الاختبار.' : 'Could not generate the test.'));
+      const errorCode = cause?.code;
+      const arabicMessages = {
+        AI_KEYS_MISSING: 'خدمة Gemini غير مهيأة. أضف مفتاح API في إعدادات الخادم.',
+        GEMINI_REQUEST_FAILED: 'رفض Gemini الطلب. تحقق من اسم النموذج وصلاحية مفاتيح API. ملفك المرفوع ما زال محفوظًا.',
+        AI_QUOTA_EXHAUSTED: 'نفدت حصة جميع مفاتيح Gemini المتاحة. الملف المرفوع ما زال محفوظًا؛ حاول لاحقًا أو أضف مفاتيح احتياطية.',
+        AI_KEYS_REJECTED: 'مفاتيح Gemini غير صالحة أو لا تملك الصلاحيات المطلوبة. الملف المرفوع ما زال محفوظًا.',
+        AI_REQUEST_TIMEOUT: 'استغرق التوليد وقتًا أطول من المتوقع. الملف المرفوع ما زال محفوظًا؛ أعد المحاولة دون رفعه مجددًا.',
+        AI_NETWORK_ERROR: 'تعذر الاتصال بمزود الذكاء الاصطناعي بعد إعادة المحاولة. الملف المرفوع ما زال محفوظًا؛ أعد المحاولة دون رفعه مجددًا.',
+        AI_TEMPORARILY_UNAVAILABLE: 'خدمة الذكاء الاصطناعي غير متاحة مؤقتًا بعد إعادة المحاولة. الملف المرفوع ما زال محفوظًا؛ أعد المحاولة دون رفعه مجددًا.',
+      };
+      const englishMessages = {
+        AI_KEYS_MISSING: 'Gemini is not configured. Add an API key in the server environment.',
+        GEMINI_REQUEST_FAILED: 'Gemini rejected the request. Check the model name and API key permissions. Your uploaded file is still available.',
+        AI_QUOTA_EXHAUSTED: 'All configured Gemini keys are out of quota. Your uploaded file is still available; try again later or add backup keys.',
+        AI_KEYS_REJECTED: 'Gemini keys are invalid or lack the required permissions. Your uploaded file is still available.',
+        AI_REQUEST_TIMEOUT: 'Generation took too long. Your uploaded file is still available; retry without uploading it again.',
+        AI_NETWORK_ERROR: 'The AI provider could not be reached after retries. Your uploaded file is still available; retry without uploading it again.',
+        AI_TEMPORARILY_UNAVAILABLE: 'The AI provider is temporarily unavailable after retries. Your uploaded file is still available; retry without uploading it again.',
+      };
+      const messages = language === 'ar' ? arabicMessages : englishMessages;
+      const fallback = cause instanceof Error ? cause.message : (language === 'ar' ? 'تعذر إنشاء الاختبار.' : 'Could not generate the test.');
+      const requestReference = cause?.requestId ? ` (${language === 'ar' ? 'مرجع الدعم' : 'Support reference'}: ${cause.requestId})` : '';
+      setExamError(`${messages[errorCode] || fallback}${requestReference}`);
     } finally { setExamBusy(false); }
   };
 
