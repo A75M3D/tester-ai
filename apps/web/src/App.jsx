@@ -18,7 +18,6 @@ const copy = {
 function deviceLanguage() { return navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en'; }
 
 async function refreshApplication() {
-  localStorage.clear();
   sessionStorage.clear();
   if ('caches' in window) {
     const cacheNames = await caches.keys();
@@ -28,14 +27,28 @@ async function refreshApplication() {
     const registrations = await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map((registration) => registration.unregister()));
   }
-  window.location.reload();
+  window.location.replace(`${window.location.pathname}?updated=${Date.now()}`);
+}
+
+async function getDriveStatus(user) {
+  const token = await user.getIdToken();
+  const response = await fetch('/api/google-drive-connect', { headers: { Authorization: `Bearer ${token}` }, credentials: 'same-origin' });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'Could not check Google Drive connection.');
+  return Boolean(payload.connected);
+}
+
+async function beginDriveConnection(user) {
+  const token = await user.getIdToken();
+  const response = await fetch('/api/google-drive-connect', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || typeof payload.authorizationUrl !== 'string') throw new Error(payload.error || 'Could not start Google Drive connection.');
+  window.location.assign(payload.authorizationUrl);
 }
 
 const DRIVE_MIME_TYPES = {
   pdf: 'application/pdf',
-  doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ppt: 'application/vnd.ms-powerpoint',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
@@ -137,7 +150,19 @@ function App() {
   const [examBusy, setExamBusy] = useState(false);
   const [examError, setExamError] = useState('');
   const [examNotice, setExamNotice] = useState('');
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [updateRequired, setUpdateRequired] = useState(false);
   const examStartedAt = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    const check = () => fetch('/api/app-version', { cache: 'no-store' }).then((response) => response.json()).then((payload) => {
+      if (active && payload.release && payload.release !== __APP_RELEASE_ID__ && __APP_RELEASE_ID__ !== 'local-development') setUpdateRequired(true);
+    }).catch(() => {});
+    check();
+    const timer = window.setInterval(check, 120_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     const uid = authUser?.uid;
@@ -145,6 +170,13 @@ function App() {
     let active = true;
     setUserStats(null);
     getUserStatistics(uid).then((stats) => { if (active) setUserStats(stats); }).catch(() => { if (active) setUserStats(null); });
+    return () => { active = false; };
+  }, [authUser?.uid]);
+
+  useEffect(() => {
+    if (!authUser) { setDriveConnected(false); return undefined; }
+    let active = true;
+    getDriveStatus(authUser).then((connected) => { if (active) setDriveConnected(connected); }).catch(() => { if (active) setDriveConnected(false); });
     return () => { active = false; };
   }, [authUser?.uid]);
 
@@ -236,6 +268,11 @@ function App() {
     const extension = selectedFile.name.split('.').pop()?.toLowerCase();
     if (!DRIVE_MIME_TYPES[extension] || selectedFile.size < 1 || selectedFile.size > 25 * 1024 * 1024) {
       setUploadError(language === 'ar' ? 'اختر PDF أو Word أو PowerPoint بحجم لا يتجاوز 25 ميغابايت.' : 'Choose a PDF, Word, or PowerPoint file up to 25 MB.');
+      return;
+    }
+    if (!driveConnected) {
+      setUploadError(language === 'ar' ? 'اربط Google Drive الشخصي أولاً، ثم عد لإكمال الرفع.' : 'Connect your personal Google Drive first, then return to continue.');
+      try { await beginDriveConnection(user); } catch (error) { setUploadError(error instanceof Error ? error.message : 'Could not connect Google Drive.'); }
       return;
     }
     setUploadBusy(true);
@@ -379,6 +416,7 @@ function App() {
   };
   const icon = { home: '⌂', exams: '▤', profile: '●' };
 
+  if (updateRequired) return <div className="update-wall" role="alert"><div className="update-card"><div className="brand-logo">T</div><span className="eyebrow">TESTER AI · UPDATE</span><h1>{language === 'ar' ? 'إصدار جديد جاهز' : 'A new version is ready'}</h1><p>{language === 'ar' ? 'لأسباب أمنية ولضمان توافق الخدمات، يجب تحديث التطبيق قبل المتابعة.' : 'For security and compatibility, update the app before continuing.'}</p><button className="primary full" onClick={() => void refreshApplication()}>{language === 'ar' ? 'تحديث التطبيق الآن' : 'Update now'} ↻</button></div></div>;
   if (screen === 'splash') return <div className="splash"><div className="splash-content"><div className="brand-logo logo-xl">T</div><span className="splash-kicker">TESTER AI</span><h1>Tester <b>Ai</b></h1><p className="splash-tagline">{t.tagline}</p><p>{t.welcome}</p><div className="splash-loader"><span /></div><small>{language === 'ar' ? 'جارٍ تجهيز تجربتك' : 'Preparing your experience'}</small></div></div>;
 
   const Header = ({ title, back = true }) => <header className="screen-header">{back && <button className="back" onClick={() => nav('dashboard')}>‹</button>}<h2>{title}</h2><span className="header-spacer" /></header>;
@@ -391,7 +429,7 @@ function App() {
     return <AdminDashboard t={t} language={language} onLogout={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }} />;
   }
 
-  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="admin-link" onClick={() => nav('admin-login')}>♙ {language === 'ar' ? 'لوحة الإدارة' : 'Admin'}</button><button className="logout-link" onClick={refreshApplication}>↻ {t.update || (language === 'ar' ? 'تحديث التطبيق' : 'Refresh app')}</button><button className="logout-link" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></div><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="brand-logo logo-dashboard">T</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value={userStats ? userStats.totalExamsCreated : '—'} label={t.examsCount} /><Stat value={userStats ? `${userStats.averageScore}%` : '—'} label={t.success} /><Stat value={userStats ? userStats.totalExamsCompleted : '—'} label={t.completed} /><Stat value={userStats ? `${Math.round(userStats.totalStudyTimeSeconds / 3600)}h` : '—'} label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="◇" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
+  if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="admin-link" onClick={() => nav('admin-login')}>♙ {language === 'ar' ? 'لوحة الإدارة' : 'Admin'}</button><button className="logout-link" onClick={refreshApplication}>↻ {language === 'ar' ? 'تحديث' : 'Update'}</button><button className="logout-link" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></div><section className="drive-status-banner"><span className={driveConnected ? 'status-dot connected' : 'status-dot'} /><div><b>{driveConnected ? (language === 'ar' ? 'Google Drive متصل' : 'Google Drive connected') : (language === 'ar' ? 'اربط Google Drive الشخصي' : 'Connect your personal Google Drive')}</b><small>{driveConnected ? (language === 'ar' ? 'ملفاتك تُرفع إلى حسابك أنت فقط.' : 'Your files go to your account only.') : (language === 'ar' ? 'مطلوب قبل رفع الملفات.' : 'Required before uploading files.')}</small></div>{!driveConnected && <button className="text-button" onClick={() => beginDriveConnection(auth.currentUser)}>{language === 'ar' ? 'ربط' : 'Connect'}</button>}</section><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="brand-logo logo-dashboard">T</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value={userStats ? userStats.totalExamsCreated : '—'} label={t.examsCount} /><Stat value={userStats ? `${userStats.averageScore}%` : '—'} label={t.success} /><Stat value={userStats ? userStats.totalExamsCompleted : '—'} label={t.completed} /><Stat value={userStats ? `${Math.round(userStats.totalStudyTimeSeconds / 3600)}h` : '—'} label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="◇" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
 
   if (screen === 'exams') return <div className="phone-page"><Header title={t.exams} /><section className="exam-library-intro"><span>{language === 'ar' ? 'مكتبتك الشخصية' : 'YOUR LIBRARY'}</span><h1>{language === 'ar' ? 'اختباراتك' : 'My tests'}</h1><p>{language === 'ar' ? 'كل اختبار تنشئه من ملفاتك يُحفظ في حسابك، ويمكنك العودة إليه والمحاولة من جديد.' : 'Tests generated from your files are saved to your account and can be retried later.'}</p></section>{examError && <p className="exam-error" role="alert">{examError}</p>}{examsError && <p className="exam-error" role="alert">{examsError}<button className="link-button" onClick={() => { setScreen('dashboard'); window.setTimeout(() => setScreen('exams'), 0); }}>{language === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button></p>}{examsLoading ? <div className="exam-empty" role="status">{language === 'ar' ? 'جارٍ تحميل اختباراتك…' : 'Loading your tests…'}</div> : savedExams.length ? <div className="exam-library-list">{savedExams.map(exam => <article className="saved-exam-card" key={exam.examId}><div className="saved-exam-mark">▤</div><div className="saved-exam-copy"><b title={exam.title}>{exam.title || (language === 'ar' ? 'اختبار جديد' : 'New test')}</b><small>{exam.totalQuestions || 0} {language === 'ar' ? 'سؤالاً' : 'questions'} · {exam.difficulty || 'medium'} · {exam.status === 'completed' ? (language === 'ar' ? 'مكتمل' : 'Completed') : (language === 'ar' ? 'جاهز' : 'Ready')}</small></div><button className="outline" disabled={examBusy} onClick={() => void openSavedExam(exam)}>{language === 'ar' ? 'فتح' : 'Open'} ←</button></article>)}</div> : <div className="exam-empty"><div className="admin-empty-mark">▤</div><b>{language === 'ar' ? 'لا توجد اختبارات محفوظة بعد' : 'No saved tests yet'}</b><p>{language === 'ar' ? 'ابدأ بملف PDF أو DOCX أو PPTX، وسنحوّل محتواه إلى أسئلة فعلية.' : 'Start with a PDF, DOCX, or PPTX file and turn its content into a real test.'}</p></div>}<button className="primary full" onClick={() => { setExamError(''); setSelectedFile(null); setUploadedFile(null); nav('provider'); }}>{t.start}</button><BottomNav /></div>;
 

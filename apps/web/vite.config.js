@@ -6,6 +6,9 @@ export default defineConfig({
   // VITE_BASE_PATH can override this for any other deployment target.
   base: process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS === 'true' && !process.env.VERCEL ? '/tester-ai/' : '/'),
   plugins: [react()],
+  define: {
+    __APP_RELEASE_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || process.env.VITE_RELEASE_ID || 'local-development'),
+  },
   build: {
     rollupOptions: {
       output: {

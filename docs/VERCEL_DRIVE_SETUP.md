@@ -27,22 +27,21 @@ GitHub Pages في سير العمل الحالي ينشر ملفات الواج�
 | `GEMINI_API_KEY` | مفتاح Gemini الخادمي |
 | `GEMINI_MODEL` | نموذج Gemini المسموح به، والقيمة الافتراضية `gemini-2.5-flash` |
 | `OPENROUTER_API_KEY` | مفتاح OpenRouter الخادمي |
-| `GOOGLE_DRIVE_CLIENT_EMAIL` | بريد حساب خدمة Google Drive |
-| `GOOGLE_DRIVE_PRIVATE_KEY` | المفتاح الخاص لحساب خدمة Google Drive |
-| `GOOGLE_DRIVE_FOLDER_ID` | معرّف المجلد المستهدف في Drive أو Shared Drive |
+| `GOOGLE_CLIENT_ID` | OAuth 2.0 Client ID لتطبيق Web من Google Cloud |
+| `GOOGLE_CLIENT_SECRET` | OAuth 2.0 Client Secret؛ يُستخدم أيضًا لتشفير refresh tokens على الخادم |
 
 أضف متغيرات `VITE_FIREBASE_*` و`VITE_SENTRY_DSN` إلى إعدادات البناء فقط عند إعداد واجهة الويب. هذه القيم لا تمنح صلاحيات الخادم. لا تضع مفاتيح Gemini أو OpenRouter أو مفاتيح حسابات الخدمة في متغير `VITE_*` أو في Git.
 
 إذا نسخت مفتاح PEM إلى Vercel، الصقه كسطر متعدد الأسطر أو استبدل فواصل الأسطر بـ`\n`. لا تضع علامات اقتباس إضافية حول القيمة. لا تُرسل ملف مفتاح الخدمة إلى GitHub ولا إلى المتصفح.
 
-## إعداد Google Drive
+## إعداد Google Drive عبر OAuth 2.0
 
-1. فعّل Google Drive API في مشروع Google Cloud المرتبط بحساب الخدمة.
-2. أنشئ مجلدًا خاصًا للتطبيق. انسخ معرّف المجلد من عنوان Drive.
-3. شارك المجلد مع `GOOGLE_DRIVE_CLIENT_EMAIL` بصلاحية Editor. إذا كان المجلد داخل Shared Drive، أضف حساب الخدمة إلى Shared Drive بصلاحية تسمح بإنشاء الملفات.
-4. خزّن البريد والمفتاح الخاص ومعرّف المجلد في Vercel Environment Variables.
-5. انشر الواجهة والخادم من النطاق نفسه. يمرر الخادم Origin الموافق عليه عند إنشاء جلسة الرفع.
-6. سجّل الدخول بحساب Firebase مؤكد، ثم اختبر ملفًا غير سري بصيغة PDF أو DOCX أو PPTX؛ هذه هي الصيغ المدعومة حاليًا في واجهة إنشاء الاختبارات.
+1. فعّل Google Drive API وأنشئ OAuth Client من نوع Web application في Google Cloud.
+2. أضف redirect URI إلى `https://YOUR_DOMAIN/api/google-drive-oauth-callback` (ولكل Preview معتمد عند الحاجة).
+3. خزّن `GOOGLE_CLIENT_ID` و`GOOGLE_CLIENT_SECRET` في Vercel فقط، ولا تستخدم Service Account لهذا التدفق.
+4. بعد تسجيل الدخول، يضغط الطالب «ربط Google Drive» ويوافق على صلاحية `drive.file`.
+5. يُحفظ refresh token مشفّرًا في `users/{uid}/integrations/google_drive`، وتستخدم كل عملية رفع توكن الطالب نفسه فقط. لا يطلب النظام مجلدًا مركزيًا؛ تُنشأ الملفات في Drive الشخصي للمستخدم.
+6. بعد ربط Drive، اختبر ملفًا غير سري بصيغة PDF أو DOCX أو PPTX؛ هذه هي الصيغ المدعومة حاليًا.
 
 الحد الحالي 25 MiB لكل ملف، وبحد أقصى 10 جلسات رفع في الساعة و20 طلب تحقق في الساعة لكل مستخدم. يتحقق الخادم من امتداد الملف ونوعه وحجمه، ثم يفحص توقيع المحتوى بعد اكتمال الرفع. رابط الجلسة المؤقت يعمل كصلاحية رفع؛ لا تسجله في السجلات ولا تشاركه.
 

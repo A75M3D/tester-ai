@@ -22,17 +22,17 @@ export default async function handler(req, res) {
       return json(res, 404, { error: 'Upload session not found or expired.' });
     }
     const session = snapshot.data();
-    const driveFile = await getDriveFile(fileId);
+    const driveFile = await getDriveFile(identity.uid, fileId);
     const belongsToSession = driveFile.appProperties?.ownerUid === identity.uid
       && driveFile.appProperties?.uploadId === uploadId
       && Array.isArray(driveFile.parents) && driveFile.parents.includes(session.folderId);
     if (driveFile.id !== fileId || driveFile.name !== session.fileName || driveFile.mimeType !== session.mimeType
       || Number(driveFile.size) !== Number(session.size) || !belongsToSession) {
-      if (belongsToSession) await deleteDriveFile(fileId).catch(() => false);
+      if (belongsToSession) await deleteDriveFile(identity.uid, fileId).catch(() => false);
       return json(res, 400, { error: 'Uploaded file does not match the authorized session.' });
     }
-    if (!(await verifyDriveFileSignature(fileId, session.mimeType, Number(session.size)))) {
-      await deleteDriveFile(fileId).catch(() => false);
+    if (!(await verifyDriveFileSignature(identity.uid, fileId, session.mimeType, Number(session.size)))) {
+      await deleteDriveFile(identity.uid, fileId).catch(() => false);
       return json(res, 400, { error: 'The uploaded file content does not match its declared type.' });
     }
 

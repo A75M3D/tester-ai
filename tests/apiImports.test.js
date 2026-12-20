@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 const endpoints = [
   '../api/google-drive-upload.js',
   '../api/google-drive-complete.js',
+  '../api/google-drive-connect.js',
+  '../api/google-drive-oauth-callback.js',
+  '../api/app-version.js',
   '../api/generate-exam.js',
   '../api/submit-exam.js',
 ];

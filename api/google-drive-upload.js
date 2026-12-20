@@ -20,8 +20,9 @@ export default async function handler(req, res) {
     const { sessionUrl, folderId } = await createDriveUploadSession({ identity, uploadId, metadata, origin });
     await saveUploadSession({ uploadId, identity, metadata, sessionUrl, folderId, Timestamp, FieldValue });
     return json(res, 201, { uploadId, sessionUrl, expiresInSeconds: 1800 });
-  } catch {
+  } catch (error) {
     // Never return Google OAuth errors, private keys, or session URLs in error responses.
+    if (error?.code === 'DRIVE_NOT_CONNECTED') return json(res, 412, { code: 'DRIVE_NOT_CONNECTED', error: 'Google Drive account connection required.' });
     return json(res, 503, { error: 'Secure Google Drive upload is temporarily unavailable.' });
   }
 }
