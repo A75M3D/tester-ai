@@ -4,11 +4,6 @@
   "buildCommand": "pnpm --filter @tester-ai/web build",
   "outputDirectory": "apps/web/dist",
   "framework": "vite",
-  "functions": {
-    "api/**/*.js": {
-      "runtime": "nodejs22.x"
-    }
-  },
   "cleanUrls": true,
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/" }
