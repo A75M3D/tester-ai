@@ -25,7 +25,9 @@ export default async function handler(req, res) {
     const driveFile = await getDriveFile(identity.uid, fileId);
     const belongsToSession = driveFile.appProperties?.ownerUid === identity.uid
       && driveFile.appProperties?.uploadId === uploadId
-      && Array.isArray(driveFile.parents) && driveFile.parents.includes(session.folderId);
+      // Drive returns the actual root-folder ID, not the literal "root" alias.
+      && Array.isArray(driveFile.parents)
+      && (session.folderId === 'root' ? driveFile.parents.length > 0 : driveFile.parents.includes(session.folderId));
     if (driveFile.id !== fileId || driveFile.name !== session.fileName || driveFile.mimeType !== session.mimeType
       || Number(driveFile.size) !== Number(session.size) || !belongsToSession) {
       if (belongsToSession) await deleteDriveFile(identity.uid, fileId).catch(() => false);
