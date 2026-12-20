@@ -1,9 +1,9 @@
 export async function getAdminApp() {
   const { cert, getApps, getApp, initializeApp } = await import('firebase-admin/app');
   if (getApps().length) return getApp();
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = normalizeFirebasePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
+  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
+  const privateKey = normalizeFirebasePrivateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY);
   if (!projectId || !clientEmail || !privateKey) throw new Error('Firebase Admin is not configured on the server.');
   return initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
 }

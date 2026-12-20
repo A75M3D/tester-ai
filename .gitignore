@@ -10,6 +10,8 @@ coverage/
 *.log
 .DS_Store
 /uploads/
+*.firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
 
 # Local databases and generated ORM artifacts
 *.db
