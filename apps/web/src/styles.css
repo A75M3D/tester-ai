@@ -60,3 +60,12 @@ button.exam-option { cursor: pointer; }
   .exam-question, .exam-review-question { padding: 12px; }
   .exam-option { padding: 9px; font-size: 10px; }
 }
+
+.provider-model-select { display: block; width: 100%; min-height: 48px; padding: 10px 13px; color: #193a78; border: 1px solid #cfddf0; border-radius: 12px; background: #fff; outline: 0; }
+.provider-model-select:focus { border-color: #3279e9; box-shadow: 0 0 0 4px #e4efff; }
+.provider-test-success { margin: 12px 0 0; padding: 11px 13px; border: 1px solid #b9e4cb; border-radius: 9px; background: #f2fbf5; color: #276448; font-size: 11px; line-height: 1.7; }
+.provider-diagnostics { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border: 1px solid #dfe8f4; border-radius: 12px; background: #f7faff; }
+.provider-diagnostics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 10px; }
+.provider-diagnostics > div span { color: #70819c; overflow-wrap: anywhere; }
+.provider-diagnostics > div b { color: #214b90; text-align: end; overflow-wrap: anywhere; }
+.provider-metrics-note { display: block; margin: 8px 0; color: #8292aa; font-size: 9px; line-height: 1.7; }

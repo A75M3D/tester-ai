@@ -138,7 +138,7 @@ function App() {
   const [question, setQuestion] = useState(10);
   const [difficulty, setDifficulty] = useState('medium');
   const [providerChoice, setProviderChoice] = useState('gemini');
-  const [openRouterModel, setOpenRouterModel] = useState('GPT-4.1');
+  const [openRouterModel, setOpenRouterModel] = useState('openrouter/free');
   const [savedExams, setSavedExams] = useState([]);
   const [examsLoading, setExamsLoading] = useState(false);
   const [examsError, setExamsError] = useState('');
@@ -455,7 +455,7 @@ function App() {
 
   if (screen === 'admin-dashboard') {
     if (!authUser?.emailVerified || !adminAccessGranted) return <AuthScreen mode="admin-login" t={t} language={language} onMode={nav} onSuccess={(user) => { setAuthUser(user); setAdminAccessGranted(true); setScreen('admin-dashboard'); }} />;
-    return <AdminDashboard t={t} language={language} onLogout={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }} />;
+    return <AdminDashboard t={t} language={language} user={authUser} onLogout={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }} />;
   }
 
   if (screen === 'dashboard') return <div className="phone-page"><Header title={t.brand} back={false} /><div className="dashboard-actions"><button className="admin-link" onClick={() => nav('admin-login')}>♙ {language === 'ar' ? 'لوحة الإدارة' : 'Admin'}</button><button className="logout-link" onClick={refreshApplication}>↻ {language === 'ar' ? 'تحديث' : 'Update'}</button><button className="logout-link" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>↪ {language === 'ar' ? 'خروج' : 'Logout'}</button></div><section className="drive-status-banner"><span className={driveConnected ? 'status-dot connected' : 'status-dot'} /><div><b>{driveConnected ? (language === 'ar' ? 'Google Drive متصل' : 'Google Drive connected') : (language === 'ar' ? 'اربط Google Drive الشخصي' : 'Connect your personal Google Drive')}</b><small>{driveConnected ? (language === 'ar' ? 'ملفاتك تُرفع إلى حسابك أنت فقط.' : 'Your files go to your account only.') : (language === 'ar' ? 'مطلوب قبل رفع الملفات.' : 'Required before uploading files.')}</small></div>{!driveConnected && <button className="text-button" onClick={() => beginDriveConnection(auth.currentUser)}>{language === 'ar' ? 'ربط' : 'Connect'}</button>}</section><section className="dash-hero"><div><p>{t.dashboard}</p><h1>{t.createExam}</h1><button className="yellow" onClick={() => nav('provider')}>{t.start} <span>→</span></button></div><div className="brand-logo logo-dashboard">T</div></section><h2 className="section-title">{t.stats}</h2><div className="stat-grid"><Stat value={userStats ? userStats.totalExamsCreated : '—'} label={t.examsCount} /><Stat value={userStats ? `${userStats.averageScore}%` : '—'} label={t.success} /><Stat value={userStats ? userStats.totalExamsCompleted : '—'} label={t.completed} /><Stat value={userStats ? `${Math.round(userStats.totalStudyTimeSeconds / 3600)}h` : '—'} label={t.studyTime} /></div><h2 className="section-title">{t.quick}</h2><div className="quick-grid"><Quick icon="⚙" label={t.settings} /><Quick icon="◇" label={t.api} /><Quick icon="?" label={t.help} /></div><BottomNav /></div>;
@@ -464,7 +464,7 @@ function App() {
 
   if (screen === 'profile') return <div className="phone-page"><Header title={t.profile} /><section className="admin-panel profile-card"><div className="admin-avatar">{(authUser?.displayName || authUser?.email || 'U').slice(0, 1).toUpperCase()}</div><h2>{authUser?.displayName || (language === 'ar' ? 'حسابي' : 'My account')}</h2><p>{authUser?.email || ''}</p><span className="secure-label"><i className="secure-dot" />{language === 'ar' ? 'البريد الإلكتروني مؤكد' : 'Email verified'}</span></section><button className="outline full" onClick={async () => { await logout(); setAuthUser(null); setAdminAccessGranted(false); setScreen('login'); }}>{language === 'ar' ? 'تسجيل الخروج' : 'Sign out'}</button><BottomNav /></div>;
 
-  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><button className={`provider-card ${providerChoice === 'gemini' ? 'selected' : ''}`} onClick={() => setProviderChoice('gemini')}><span className="provider-icon">G</span><div><b>{t.gemini}</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">{providerChoice === 'gemini' ? '✓' : '○'}</span></button><h3 className="subheading">{t.openrouter}</h3>{['Claude 3.7 Sonnet', 'GPT-4.1', 'DeepSeek R1', 'Mistral Large', 'Gemma 3 27B'].map((name) => <button className={`provider-row ${providerChoice === 'openrouter' && openRouterModel === name ? 'selected' : ''}`} key={name} onClick={() => { setProviderChoice('openrouter'); setOpenRouterModel(name); }}><span className="provider-mini">◈</span><b>{name}</b><span className="radio">{providerChoice === 'openrouter' && openRouterModel === name ? '●' : '○'}</span></button>)}<div className="safe-note">🛡 {language === 'ar' ? 'المفاتيح محفوظة على الخادم، ولا تُرسل إلى المتصفح.' : 'Provider keys stay on the server and are never sent to the browser.'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
+  if (screen === 'provider') return <div className="phone-page"><Header title={t.providerTitle} /><p className="center-muted">{t.providerSub}</p><button className={`provider-card ${providerChoice === 'gemini' ? 'selected' : ''}`} onClick={() => setProviderChoice('gemini')}><span className="provider-icon">G</span><div><b>Gemini</b><small>({t.default})<br />{t.fastest}</small></div><span className="check">{providerChoice === 'gemini' ? '✓' : '○'}</span></button><button className={`provider-card ${providerChoice === 'openrouter' ? 'selected' : ''}`} onClick={() => setProviderChoice('openrouter')}><span className="provider-icon">◈</span><div><b>OpenRouter</b><small>{language === 'ar' ? 'اختر نموذج OpenRouter يدوياً' : 'Choose an OpenRouter model manually'}</small></div><span className="check">{providerChoice === 'openrouter' ? '✓' : '○'}</span></button>{providerChoice === 'openrouter' && <><label className="field-label" htmlFor="openrouter-model">{language === 'ar' ? 'اختر النموذج' : 'Select model'}</label><select id="openrouter-model" className="provider-model-select" value={openRouterModel} onChange={(event) => setOpenRouterModel(event.target.value)}>{OPENROUTER_MODELS.map(({ id, label }) => <option key={id} value={id}>{label}{id === 'openrouter/free' ? ' · Default' : ''}</option>)}</select></>}<div className="safe-note">{language === 'ar' ? 'مفاتيح API محفوظة على الخادم ولا تُرسل إلى المتصفح.' : 'API keys stay on the server and are never sent to the browser.'}</div><button className="primary full bottom-action" onClick={() => nav('upload')}>{t.save} ✓</button></div>;
 
   if (screen === 'upload') return (
     <div className="phone-page">
@@ -566,8 +566,37 @@ function AuthScreen({ mode, t, language, onMode, onSuccess }) {
   return <div className="phone-page auth-page"><div className={`auth-banner ${isAdmin ? 'admin-banner' : ''}`}><div className="brand-logo">T</div><h1>{isAdmin ? 'Tester <b>Admin</b>' : <>Tester <b>Ai</b></>}</h1>{!isAdmin && <strong className="auth-tagline">{t.tagline}</strong>}<p>{subtitle}</p></div><h2>{title}</h2>{notice && <p className="auth-notice" role="status">{notice}</p>}<p className="muted">{isAdmin ? (language === 'ar' ? 'استخدم حساب Firebase المصرح له' : 'Use an authorized Firebase account') : ''}</p><form onSubmit={submit} className="auth-form">{isSignup && <input required minLength="2" maxLength="100" value={name} onChange={(event) => setName(event.target.value)} placeholder={language === 'ar' ? 'الاسم الكامل' : 'Full name'} />}{<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'البريد الإلكتروني للمشرف' : 'Admin email') : t.email} autoComplete="email" />}{!isForgot && <div className="password-field"><input required minLength="6" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isAdmin ? (language === 'ar' ? 'كلمة مرور المشرف' : 'Admin password') : t.password} autoComplete={isSignup ? 'new-password' : 'current-password'} /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? '◉' : '○'}</button></div>}{error && <p className="auth-error" role="alert">{error}</p>}<button disabled={loading} className="primary full">{loading ? '…' : isForgot ? (language === 'ar' ? 'إرسال الرابط' : 'Send reset link') : isAdmin ? (language === 'ar' ? 'دخول المشرف' : 'Admin sign in') : isSignup ? t.create : t.enter} <span>→</span></button></form>{verificationPending && <section className="verification-actions" aria-label={language === 'ar' ? 'إجراءات تأكيد البريد' : 'Email verification actions'}><p>{language === 'ar' ? 'الحساب غير المؤكد لا يستطيع استخدام التطبيق. بعد فتح رابط البريد، اضغط التحقق للمتابعة.' : 'Unverified accounts cannot use the app. Open the email link, then check your verification status here.'}</p><button className="outline full" disabled={loading || !email || !password} onClick={resend}>{loading ? '…' : language === 'ar' ? 'إعادة إرسال رسالة التأكيد' : 'Resend verification email'}</button><button className="primary full" disabled={loading || !email || !password} onClick={checkVerification}>{language === 'ar' ? 'تحققت من بريدي — متابعة' : 'I verified my email — continue'}</button></section>}{!isAdmin && !isForgot && <><div className="or"><span />{t.or}<span /></div><button className="outline full" onClick={async () => { setError(''); try { const user = await loginWithGoogle(); onSuccess(user); } catch (value) { if (value instanceof Error && value.message === 'EMAIL_NOT_VERIFIED') setVerificationPending(true); setError(authErrorMessage(value, language)); } }}>◉ &nbsp; {t.google}</button></>}{!isAdmin && <button className="link-button" onClick={() => onMode(isForgot ? 'login' : isSignup ? 'login' : 'signup')}>{isForgot ? t.login : isSignup ? t.login : t.create}</button>}{!isAdmin && !isForgot && <button className="link-button" onClick={() => onMode('forgot')}>{t.forgot}</button>}{!isAdmin && <button className="admin-entry" onClick={() => onMode('admin-login')}>{language === 'ar' ? 'دخول لوحة الإدارة' : 'Admin dashboard login'}</button>}{isAdmin && <button className="link-button" onClick={() => onMode('login')}>{language === 'ar' ? 'العودة لتسجيل المستخدم' : 'Back to user login'}</button>}</div>;
 }
 
-function AdminDashboard({ t, language, onLogout }) {
+function AdminDashboard({ t, language, user, onLogout }) {
   const ar = language === 'ar';
+  const [providerStatus, setProviderStatus] = useState(null);
+  const [providerTest, setProviderTest] = useState({ loading: false, result: null });
+  const refreshProviderStatus = async () => {
+    const token = await user.getIdToken();
+    const response = await fetch('/api/openrouter-status', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Could not load provider status.');
+    setProviderStatus(result);
+  };
+  useEffect(() => { let active = true; refreshProviderStatus().catch(() => { if (active) setProviderStatus(null); }); return () => { active = false; }; }, [user]);
+  const runOpenRouterTest = async () => {
+    setProviderTest({ loading: true, result: null });
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/test-openrouter', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && !Array.isArray(result.results)) throw new Error(result.error || (ar ? 'فشل اختبار الاتصال.' : 'Connection test failed.'));
+      const succeeded = result.results.filter((item) => item.status === 'success').length;
+      const failed = result.results.filter((item) => item.status === 'failed').length;
+      const notTested = result.results.filter((item) => item.status === 'not_tested').length;
+      const message = ar
+        ? `اكتمل فحص المفاتيح: ${succeeded} ناجح، ${failed} فاشل، ${notTested} لم يُختبر${notTested ? ' بسبب حد الحساب المشترك.' : '.'}`
+        : `Key diagnostics complete: ${succeeded} succeeded, ${failed} failed, ${notTested} not tested${notTested ? ' due to the shared account limit.' : '.'}`;
+      setProviderTest({ loading: false, result: { ok: Boolean(result.ok), message, results: result.results } });
+      await refreshProviderStatus().catch(() => {});
+    } catch (error) {
+      setProviderTest({ loading: false, result: { ok: false, message: error?.message || (ar ? 'تعذر اختبار اتصال OpenRouter.' : 'Could not test OpenRouter connection.') } });
+    }
+  };
   const navItems = ar
     ? [['▦', 'نظرة عامة', true], ['♙', 'المستخدمون', false], ['◇', 'مزودات الذكاء الاصطناعي', false], ['⌁', 'الأمان والسجلات', false]]
     : [['▦', 'Overview', true], ['♙', 'Users', false], ['◇', 'AI providers', false], ['⌁', 'Security & logs', false]];
@@ -595,7 +624,20 @@ function AdminDashboard({ t, language, onLogout }) {
         <div className="admin-overview-grid">
           <section className="admin-panel"><div className="admin-panel-head"><h3>{ar ? 'التجهيزات الأساسية' : 'Core configuration'}</h3><small>{ar ? 'قائمة متطلبات النشر الحي' : 'Live deployment requirements'}</small></div>
             <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">✓</i>{ar ? 'تأكيد البريد' : 'Email verification'}</span><span className="admin-status-value">{ar ? 'مفروض' : 'Enforced'}</span></div>
-            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">◇</i>Gemini / OpenRouter</span><span className="admin-status-value">{ar ? 'مفاتيح Vercel والاختبار الحي مطلوبان' : 'Vercel keys and live test required'}</span></div>
+            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">◇</i>Gemini</span><span className="admin-status-value">{ar ? 'مفتاح خادمي مطلوب' : 'Server key required'}</span></div>
+            <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">◇</i>OpenRouter</span><span className="admin-status-value">{providerStatus ? (providerStatus.configuredKeyCount ? (ar ? 'مهيأ' : 'Configured') : (ar ? 'غير مهيأ' : 'Not configured')) : '—'}</span></div>
+            <div className="provider-diagnostics">
+              <div><span>{ar ? 'المفاتيح المهيأة' : 'Configured keys'}</span><b>{providerStatus?.configuredKeyCount ?? '—'} / 6</b></div>
+              <div><span>{ar ? 'النموذج الحالي' : 'Current model'}</span><b>{providerStatus?.currentModel || 'openrouter/free'}</b></div>
+              <div><span>{ar ? 'طلبات ناجحة (هذه النسخة)' : 'Successful requests (this instance)'}</span><b>{providerStatus?.successfulRequests ?? '—'}</b></div>
+              <div><span>{ar ? 'طلبات فاشلة (هذه النسخة)' : 'Failed requests (this instance)'}</span><b>{providerStatus?.failedRequests ?? '—'}</b></div>
+              <div><span>{ar ? 'آخر خطأ' : 'Last error'}</span><b>{providerStatus?.lastError ? `${providerStatus.lastError.code}${providerStatus.lastError.providerStatus ? ` · HTTP ${providerStatus.lastError.providerStatus}` : ''}` : (ar ? 'لا يوجد' : 'None')}</b></div>
+              {providerStatus?.keys?.map((key) => <div key={key.slot}><span>{key.slot}</span><b>{key.status}{key.lastError?.code ? ` · ${key.lastError.code}` : ''}</b></div>)}
+            </div>
+            <small className="provider-metrics-note">{ar ? 'عدادات مؤقتة على نسخة الخادم الحالية، وليست إجمالي حساب OpenRouter.' : 'Volatile counters for this serverless instance, not account-wide totals.'}</small>
+            <button className="outline full" type="button" disabled={providerTest.loading || !providerStatus?.configuredKeyCount} onClick={() => void runOpenRouterTest()}>{providerTest.loading ? (ar ? 'جارٍ فحص المفاتيح…' : 'Testing configured keys…') : (ar ? 'اختبار كل مفتاح على حدة' : 'Test each configured key')}</button>
+            {providerTest.result && <p className={providerTest.result.ok ? 'provider-test-success' : 'exam-error'} role="status">{providerTest.result.message}</p>}
+            {providerTest.result?.results?.map((item) => <p className={item.status === 'success' ? 'provider-test-success' : 'exam-error'} key={item.slot}>{item.slot}: {item.status}{item.code ? ` · ${item.code}` : ''}{item.reason ? ` · ${item.reason}` : ''}</p>)}
             <div className="admin-status-row"><span className="admin-status-name"><i className="admin-status-mark">↥</i>Google Drive</span><span className="admin-status-value">{ar ? 'إعداد الحساب والمجلد واختبار الرفع مطلوب' : 'Service account, folder, and upload test required'}</span></div>
           </section>
           <section className="admin-panel"><div className="admin-panel-head"><h3>{ar ? 'آخر النشاطات الأمنية' : 'Recent security activity'}</h3><small>{ar ? 'سجل الأحداث غير موصول' : 'Audit API not connected'}</small></div><div className="admin-empty"><div className="admin-empty-mark">⌁</div><b>{ar ? 'لا توجد بيانات أحداث لعرضها' : 'No event data to display'}</b><p>{ar ? 'لن نخترع سجلات. اربط واجهة الخادم والسجل الأمني لعرض الأحداث.' : 'No fabricated logs. Connect the backend audit service to show events.'}</p></div></section>
@@ -610,3 +652,9 @@ function AdminDashboard({ t, language, onLogout }) {
 function Stat({ value, label }) { return <div className="stat"><strong>{value}</strong><span>{label}</span></div>; }
 function Quick({ icon, label }) { return <button className="quick"><b>{icon}</b><span>{label}</span></button>; }
 export default App;
+const OPENROUTER_MODELS = [
+  { id: 'openrouter/free', label: 'OpenRouter Free' },
+  { id: 'prime-intellect/intellect-4:free', label: 'INTELLECT-4 (Free)' },
+  { id: 'z-ai/glm-5.3:free', label: 'GLM 5.3 (Free)' },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)' },
+];
