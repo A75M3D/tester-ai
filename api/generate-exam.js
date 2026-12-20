@@ -11,10 +11,45 @@ const OPENROUTER_MODELS = Object.freeze({
   'Gemma 3 27B': 'google/gemma-3-27b-it',
 });
 
+function normalizeQuestionType(value) {
+  const type = String(value || '').toLowerCase().trim();
+  if (['multiple', 'multiple-choice', 'multi', 'متعدد'].includes(type)) return 'multiple';
+  if (['true-false', 'true_false', 'boolean', 'صح وخطأ', 'صح/خطأ'].includes(type)) return 'true-false';
+  return 'single';
+}
+
+function normalizeCorrectAnswers(value, type) {
+  const values = Array.isArray(value) ? value : [value];
+  return values.flatMap((item) => {
+    if (typeof item === 'number' && Number.isInteger(item)) return [item];
+    const text = String(item || '').trim();
+    if (/^[A-D]$/i.test(text)) return [text.toUpperCase().charCodeAt(0) - 65];
+    if (type === 'true-false') {
+      if (/^(true|صح|صحيح)$/i.test(text)) return [0];
+      if (/^(false|خطأ|خاطئ)$/i.test(text)) return [1];
+    }
+    return /^\d+$/.test(text) ? [Number(text)] : [];
+  }).filter((value, index, array) => array.indexOf(value) === index);
+}
+
+function normalizeQuestion(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+  const type = normalizeQuestionType(item.type);
+  let options = Array.isArray(item.options)
+    ? item.options.map((value) => String(value ?? '').trim()).filter(Boolean)
+    : [];
+  if (type === 'true-false') {
+    options = options.map((value) => /^(true|صح|صحيح)$/i.test(value) ? 'صحيح' : /^(false|خطأ|خاطئ)$/i.test(value) ? 'خطأ' : value);
+    if (options.length === 2 && options.includes('صحيح') && options.includes('خطأ')) options = ['صحيح', 'خطأ'];
+  }
+  return { ...item, type, options, correct: normalizeCorrectAnswers(item.correct, type), text: typeof item.text === 'string' ? item.text.trim() : '', explanation: typeof item.explanation === 'string' ? item.explanation.trim() : '' };
+}
+
 function validateQuestions(input, expectedCount) {
-  if (!Array.isArray(input) || input.length !== expectedCount) throw new Error('Invalid model output.');
-  return input.map((item, index) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Invalid model output.');
+  if (!Array.isArray(input) || input.length !== expectedCount) throw Object.assign(new Error('Invalid question count.'), { code: 'INVALID_QUESTION_COUNT', statusCode: 502 });
+  return input.map((rawItem, index) => {
+    const item = normalizeQuestion(rawItem);
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw Object.assign(new Error('Invalid model output.'), { code: 'INVALID_SCHEMA', statusCode: 502 });
     const type = item.type === 'multiple' || item.type === 'true-false' ? item.type : item.type === 'single' ? 'single' : null;
     const text = typeof item.text === 'string' ? item.text.trim() : '';
     const options = Array.isArray(item.options) ? item.options.map((value) => typeof value === 'string' ? value.trim() : '').filter(Boolean) : [];
@@ -26,7 +61,7 @@ function validateQuestions(input, expectedCount) {
     if (!type || text.length < 4 || text.length > 2000 || options.length !== optionCount || options.some((value) => value.length > 500)
       || !validCount || !validIndexes || new Set(correct).size !== correct.length
       || (type === 'true-false' && (options[0] !== 'صحيح' || options[1] !== 'خطأ'))) {
-      throw new Error('Invalid model output.');
+      throw Object.assign(new Error('Invalid model output.'), { code: 'INVALID_SCHEMA', statusCode: 502 });
     }
     const explanation = typeof item.explanation === 'string' ? item.explanation.trim().slice(0, 2000) : '';
     const questionId = randomUUID();
@@ -44,9 +79,16 @@ function validateQuestions(input, expectedCount) {
 }
 
 function parseModelJson(text) {
-  const cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  const data = JSON.parse(cleaned);
-  return data?.questions;
+  const raw = String(text || '').trim();
+  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  const candidate = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+  let data;
+  try { data = JSON.parse(candidate); }
+  catch { throw Object.assign(new Error('Gemini returned invalid JSON.'), { code: 'INVALID_JSON', statusCode: 502 }); }
+  if (!Array.isArray(data?.questions)) throw Object.assign(new Error('Gemini response has no questions array.'), { code: 'INVALID_SCHEMA', statusCode: 502 });
+  return data.questions;
 }
 
 async function callGemini({ sourceText, count, difficulty }) {
@@ -63,7 +105,7 @@ async function callGemini({ sourceText, count, difficulty }) {
       generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
     }),
   });
-  if (!response.ok) throw Object.assign(new Error('AI provider request failed.'), { statusCode: 502 });
+  if (!response.ok) throw Object.assign(new Error('Gemini request failed.'), { code: 'GEMINI_REQUEST_FAILED', providerStatus: response.status, statusCode: response.status === 429 ? 429 : 502 });
   const data = await response.json();
   const content = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
   return parseModelJson(content);
@@ -91,7 +133,7 @@ async function callOpenRouter({ sourceText, count, difficulty, model }) {
       ],
     }),
   });
-  if (!response.ok) throw Object.assign(new Error('AI provider request failed.'), { statusCode: 502 });
+  if (!response.ok) throw Object.assign(new Error('OpenRouter request failed.'), { code: 'OPENROUTER_REQUEST_FAILED', providerStatus: response.status, statusCode: response.status === 429 ? 429 : 502 });
   const data = await response.json();
   return parseModelJson(data?.choices?.[0]?.message?.content || '');
 }
@@ -186,8 +228,14 @@ export default async function handler(req, res) {
     return json(res, 201, { examId, title: sourceFileName, questions: publicQuestions, provider: selectedProvider, remaining: quota.remaining });
   } catch (error) {
     const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
-    // Keep provider responses, source text, and credentials out of client errors and logs.
-    return json(res, status, { error: status === 429 ? 'Too many requests.' : status === 503 ? 'Secure exam generation is temporarily unavailable.' : 'Could not create the exam.' });
+    console.error('[generate-exam]', { code: error?.code || 'UNKNOWN_ERROR', status, providerStatus: error?.providerStatus || null });
+    let message = 'Could not create the exam.';
+    if (status === 429) message = 'Too many requests.';
+    else if (error?.code === 'GEMINI_REQUEST_FAILED' || error?.code === 'OPENROUTER_REQUEST_FAILED') message = 'AI provider is temporarily unavailable. Please try again.';
+    else if (error?.code === 'INVALID_JSON' || error?.code === 'INVALID_SCHEMA' || error?.code === 'INVALID_QUESTION_COUNT') message = 'The AI returned an incomplete response. Please try again.';
+    else if (error?.name === 'TimeoutError' || error?.name === 'AbortError') message = 'Question generation took too long. Try fewer questions.';
+    else if (status === 503) message = 'Secure exam generation is temporarily unavailable.';
+    return json(res, status, { error: message });
   }
 }
 
