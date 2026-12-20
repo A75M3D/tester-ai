@@ -58,7 +58,10 @@ function App() {
     }
     const unsubscribe = subscribeToAuth((user) => {
       setAuthUser(user);
-      if (user && ['splash', 'login', 'signup'].includes(screen)) setScreen('dashboard');
+      // Only restore an already-authenticated session from the initial splash.
+      // Login and signup screens must let their explicit flow finish first so
+      // an unverified account cannot race past login()'s email check.
+      if (user && screen === 'splash') setScreen('dashboard');
     });
     return unsubscribe;
   }, [testMode]);
