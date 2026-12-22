@@ -42,6 +42,7 @@ export default async function handler(req, res) {
         throw error;
       }
       const correctMap = keySnapshot.get('answers');
+      const explanations = keySnapshot.get('explanations') || {};
       const questionIds = Object.keys(correctMap || {});
       if (questionIds.length === 0 || questionIds.length > 50 || Object.keys(answers).some((id) => !questionIds.includes(id))) {
         const error = new Error('Submission is not valid.');
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
         if (submitted.length) answeredCount += 1;
         const matches = sameAnswers(submitted, correctMap[questionId]);
         if (matches) correctCount += 1;
-        answerReview[questionId] = { selected: submitted, correct: correctMap[questionId], isCorrect: matches };
+        answerReview[questionId] = { selected: submitted, correct: correctMap[questionId], isCorrect: matches, explanation: typeof explanations[questionId] === 'string' ? explanations[questionId] : '' };
       }
       const total = questionIds.length;
       const percentage = Math.round((correctCount / total) * 100);

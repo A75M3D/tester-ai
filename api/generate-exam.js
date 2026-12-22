@@ -50,6 +50,7 @@ function normalizeQuestion(item) {
 
 function validateQuestions(input, expectedCount) {
   if (!Array.isArray(input) || input.length !== expectedCount) throw Object.assign(new Error('Invalid question count.'), { code: 'INVALID_QUESTION_COUNT', statusCode: 502 });
+  const seenTexts = new Set();
   return input.map((rawItem, index) => {
     const item = normalizeQuestion(rawItem);
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw Object.assign(new Error('Invalid model output.'), { code: 'INVALID_SCHEMA', statusCode: 502 });
@@ -63,9 +64,12 @@ function validateQuestions(input, expectedCount) {
     const validIndexes = correct.every((value) => Number.isInteger(value) && value >= 0 && value < optionCount);
     if (!type || text.length < 4 || text.length > 2000 || options.length !== optionCount || options.some((value) => value.length > 500)
       || !validCount || !validIndexes || new Set(correct).size !== correct.length
+      || new Set(options.map((value) => value.toLowerCase())).size !== options.length
+      || seenTexts.has(text.toLowerCase())
       || (type === 'true-false' && (options[0] !== 'صحيح' || options[1] !== 'خطأ'))) {
       throw Object.assign(new Error('Invalid model output.'), { code: 'INVALID_SCHEMA', statusCode: 502 });
     }
+    seenTexts.add(text.toLowerCase());
     const explanation = typeof item.explanation === 'string' ? item.explanation.trim().slice(0, 2000) : '';
     const questionId = randomUUID();
     return {
@@ -178,7 +182,7 @@ export default async function handler(req, res) {
     }, { merge: true });
     const publicQuestions = [];
     for (const question of questions) {
-      const { correct, ...publicQuestion } = question;
+      const { correct, explanation, source, ...publicQuestion } = question;
       publicQuestions.push(publicQuestion);
       batch.set(examRef.collection('questions').doc(question.questionId), { ...publicQuestion, examId, userId: identity.uid });
     }
@@ -186,6 +190,7 @@ export default async function handler(req, res) {
       examId,
       userId: identity.uid,
       answers: Object.fromEntries(questions.map(({ questionId, correct }) => [questionId, correct])),
+      explanations: Object.fromEntries(questions.map(({ questionId, explanation }) => [questionId, explanation || ''])),
       createdAt: FieldValue.serverTimestamp(),
     });
     await batch.commit();

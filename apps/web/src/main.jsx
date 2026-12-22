@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { startAuthBootstrap } from './auth-bootstrap.js';
 import './styles.css';
 import './modern-overrides.css';
+import './rebuild.css';
 
 startAuthBootstrap();
 
